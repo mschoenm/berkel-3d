@@ -6,7 +6,7 @@
 import type { BuildingInfo } from '../shared/format.ts';
 import type { SurfaceKind } from '../shared/surfaces.ts';
 
-export type Pattern = 'grain' | 'pavers' | 'tiles' | 'slabs' | 'grid' | 'grass' | 'leaves' | 'planks' | 'bricks' | 'roofTiles' | 'panels' | 'plain';
+export type Pattern = 'asphalt' | 'gravel' | 'concrete' | 'bark' | 'grain' | 'pavers' | 'tiles' | 'slabs' | 'grid' | 'grass' | 'leaves' | 'planks' | 'bricks' | 'roofTiles' | 'panels' | 'plain';
 
 export interface SurfaceLook {
   colour: number;
@@ -17,32 +17,32 @@ export interface SurfaceLook {
 }
 
 export const SURFACE_LOOKS: Record<Exclude<SurfaceKind, 'water'>, SurfaceLook> = {
-  asphalt: { colour: 0x5d6063, pattern: 'grain', size: 3, roughness: 0.95 },
-  cycleway: { colour: 0x8f5148, pattern: 'grain', size: 3, roughness: 0.95 },
-  pavers: { colour: 0x94867d, pattern: 'pavers', size: 1.68, roughness: 0.92 },
-  tiles: { colour: 0xa9a69f, pattern: 'tiles', size: 2.4, roughness: 0.92 },
-  concrete: { colour: 0xb0ada5, pattern: 'slabs', size: 8, roughness: 0.9 },
+  asphalt: { colour: 0x5d6063, pattern: 'asphalt', size: 2.2, roughness: 0.95 },
+  cycleway: { colour: 0x8f5148, pattern: 'asphalt', size: 2.2, roughness: 0.95 },
+  pavers: { colour: 0x94867d, pattern: 'pavers', size: 2, roughness: 0.92 },
+  tiles: { colour: 0xa9a69f, pattern: 'tiles', size: 1.8, roughness: 0.92 },
+  concrete: { colour: 0xb0ada5, pattern: 'concrete', size: 4, roughness: 0.9 },
   semiPaved: { colour: 0x8d9470, pattern: 'grid', size: 1.6, roughness: 1 },
   synthetic: { colour: 0x55805b, pattern: 'plain', size: 4, roughness: 0.95 },
-  grass: { colour: 0x67873f, pattern: 'grass', size: 5, roughness: 1 },
-  planting: { colour: 0x5b7a3c, pattern: 'leaves', size: 4, roughness: 1 },
-  shrubs: { colour: 0x4c6b35, pattern: 'leaves', size: 4, roughness: 1 },
-  woodland: { colour: 0x4f5e34, pattern: 'leaves', size: 6, roughness: 1 },
-  bank: { colour: 0x66763f, pattern: 'grass', size: 5, roughness: 1 },
-  sand: { colour: 0xcdb98c, pattern: 'grain', size: 4, roughness: 1 },
-  soil: { colour: 0x7c6a52, pattern: 'grain', size: 4, roughness: 1 },
+  grass: { colour: 0x67873f, pattern: 'grass', size: 2.6, roughness: 1 },
+  planting: { colour: 0x5b7a3c, pattern: 'leaves', size: 2.2, roughness: 1 },
+  shrubs: { colour: 0x4c6b35, pattern: 'leaves', size: 2.2, roughness: 1 },
+  woodland: { colour: 0x4f5e34, pattern: 'leaves', size: 2.6, roughness: 1 },
+  bank: { colour: 0x66763f, pattern: 'grass', size: 2.6, roughness: 1 },
+  sand: { colour: 0xcdb98c, pattern: 'gravel', size: 1.5, roughness: 1 },
+  soil: { colour: 0x7c6a52, pattern: 'gravel', size: 2, roughness: 1 },
   // A yard is garden, terrace or drive; the BGT does not say which.
   // Where the aerial photo is green the viewer mixes in grass.
-  yard: { colour: 0xa09b90, pattern: 'tiles', size: 3.2, roughness: 0.95 },
-  ballast: { colour: 0x857c74, pattern: 'grain', size: 1.5, roughness: 1 },
+  yard: { colour: 0xa09b90, pattern: 'tiles', size: 1.8, roughness: 0.95 },
+  ballast: { colour: 0x857c74, pattern: 'gravel', size: 3, roughness: 1 },
   rail: { colour: 0x8a7f78, pattern: 'plain', size: 1, roughness: 0.5 },
   building: { colour: 0x8b877f, pattern: 'plain', size: 4, roughness: 1 },
-  wall: { colour: 0x9b978e, pattern: 'grain', size: 5, roughness: 0.95 },
-  timber: { colour: 0x7b6650, pattern: 'planks', size: 1.6, roughness: 0.95 },
-  outside: { colour: 0x8b9672, pattern: 'plain', size: 50, roughness: 1 },
+  wall: { colour: 0x9b978e, pattern: 'concrete', size: 4, roughness: 0.95 },
+  timber: { colour: 0x7b6650, pattern: 'planks', size: 1.5, roughness: 0.95 },
+  outside: { colour: 0x8b9672, pattern: 'grass', size: 9, roughness: 1 },
 };
 
-const BRICK_OLD = [0x8a4b3a, 0x7d4436, 0x96584a];
+const BRICK_OLD = [0x8a5647, 0x7c5044, 0x936355];
 const BRICK_1970 = [0xa87a5c, 0x9c6a50, 0xb08a6a];
 const BRICK_1990 = [0xb78a66, 0xa8705a, 0xc09a78];
 const BRICK_NEW = [0x8f7466, 0xc7bba8, 0x776258];

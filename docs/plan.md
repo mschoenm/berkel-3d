@@ -26,7 +26,7 @@
    about 750 m away. The pipeline draws tracks once the area reaches them.
 3. **Street detail.** (built) Generated facades, roofs, trees at the spot and height
    derived from the height data, hedges, fences, lamp posts, parked cars, bridges and quays.
-4. **Seasons and weather.** Leaf and grass colours, bare trees, snow cover; sun,
+4. **Seasons and weather.** (built) Leaf and grass colours, bare trees, snow cover; sun,
    cloud, rain, snow, fog, wind; time of day with the true sun position for the
    location and date, lamps lit at night.
 5. **Performance.** Smooth on an ordinary laptop, usable on a phone.

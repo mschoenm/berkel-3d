@@ -34,3 +34,4 @@ How it works: [docs/architecture.md](docs/architecture.md).
 - Aerial photo, Beeldmateriaal via PDOK (CC BY 4.0)
 - Cadastral map, Kadaster via PDOK (CC BY 4.0)
 - OpenStreetMap contributors (ODbL), where used
+- Surface textures, Poly Haven (CC0)

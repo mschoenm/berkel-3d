@@ -14,14 +14,17 @@
 <div id="hud" hidden>
   <div id="bar">
     <button id="mode" type="button"></button>
+    <button id="weather-toggle" type="button" aria-expanded="false" aria-controls="weather">Weather</button>
     <button id="help-toggle" type="button" aria-expanded="false" aria-controls="help">Help</button>
   </div>
-  <section id="help" hidden>
+  <section id="weather" class="panel" aria-label="Season, weather and time" hidden></section>
+  <section id="help" class="panel" aria-label="Help" hidden>
     <div class="keys">
       <p><b>Look</b> click the view and move the mouse, or drag. Esc frees the mouse</p>
       <p><b>Move</b> W A S D or arrow keys, Shift to go faster</p>
       <p><b>Walk or fly</b> F</p>
       <p><b>Up and down when flying</b> E or Space, and Q</p>
+      <p><b>Season, weather, time</b> 1 to 4, 5 to 9, and [ or ]</p>
     </div>
     <div class="fingers">
       <p><b>Move</b> left thumb: touch and push</p>
