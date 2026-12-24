@@ -1,11 +1,11 @@
-import { type BuildingInfo, type Mesh, type Metadata, type Objects, decodeMesh } from '../shared/format.ts';
+import { NoColorSpace, type Texture, TextureLoader } from 'three';
+import { type Mesh, type Metadata, type TileInfo, decodeMesh } from '../shared/format.ts';
 
-export interface WorldData {
+export interface TileData extends TileInfo {
   ground: Mesh;
-  buildings: Mesh;
-  info: BuildingInfo[];
-  metadata: Metadata;
-  objects: Objects;
+  buildingMesh: Mesh;
+  /** Road markings and roof detail, see `tools/overlay.ts`. */
+  overlay: Texture;
 }
 
 async function get(name: string): Promise<Response> {
@@ -23,13 +23,16 @@ async function getMesh(name: string): Promise<Mesh> {
   return decodeMesh(await new Response(stream).arrayBuffer());
 }
 
-export async function loadWorld(): Promise<WorldData> {
-  const [ground, buildings, info, metadata, objects] = await Promise.all([
-    getMesh('ground.bin'),
-    getMesh('buildings.bin'),
-    get('buildings.json').then((r) => r.json() as Promise<BuildingInfo[]>),
-    get('metadata.json').then((r) => r.json() as Promise<Metadata>),
-    get('objects.json').then((r) => r.json() as Promise<Objects>),
+export const loadMetadata = async () => (await (await get('metadata.json')).json()) as Metadata;
+
+export async function loadTile(name: string): Promise<TileData> {
+  const [ground, buildingMesh, info, overlay] = await Promise.all([
+    getMesh(`tiles/${name}/ground.bin`),
+    getMesh(`tiles/${name}/buildings.bin`),
+    get(`tiles/${name}/info.json`).then((r) => r.json() as Promise<TileInfo>),
+    new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}data/tiles/${name}/overlay.jpg`),
   ]);
-  return { ground, buildings, info, metadata, objects };
+  overlay.colorSpace = NoColorSpace;
+  overlay.flipY = false;
+  return { ground, buildingMesh, overlay, ...info };
 }

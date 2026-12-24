@@ -27,6 +27,16 @@
 7. `photo.ts` takes roof colours and the greenness of gardens from the aerial
    photo. The photo itself is not published.
 
+8. `src/invented/facades.ts` generates windows, doors and roof trim. This happens
+   here because it needs the neighbouring houses, also those in the next tile.
+9. `tiles.ts` cuts everything into tiles of 100 m, buildings at the exact border.
+10. `overlay.ts` makes one picture per tile from the 8 cm aerial photo:
+    - road markings: thin bright shapes on asphalt and cycleways. Worn or shaded
+      markings can be missed, and a bright object on a road can show up as paint;
+    - kerbs: the BGT border between a road and what lies beside it;
+    - roofs: the colour compared with the rest of that roof side, which shows
+      solar panels, skylights and stains.
+
 The result is in `public/data/` and is committed. `src/shared/format.ts`
 describes the files. Compared with AHN, half of the ground lies within 1 cm and
 95 % within 5 cm.
@@ -37,6 +47,14 @@ describes the files. Compared with AHN, half of the ground lies within 1 cm and
 the same triangles that are drawn. A spot can be opened directly:
 `?view=east,north,height,heading,pitch,walk` (metres from the centre, degrees;
 leave out `walk` to fly).
+
+`world/world.ts` loads the tiles around the visitor (450 m, on touch screens
+260 m) and drops them once they are well out of reach. `solids.ts` does the same
+for what you can bump into.
+
+To keep it smooth, tiles further away get simple plants and no grass blades, and
+`quality.ts` lowers the resolution when frames take too long. Touch screens also
+get coarser shadows.
 
 ## Seasons, weather and time
 
@@ -65,12 +83,13 @@ without a photo are drawn in `src/invented/textures.ts`.
 
 ## What is not measured
 
-- `src/invented/`: windows and doors, wall colours, surface patterns, the shape
+- `src/invented/`: windows and doors, roof trim, wall colours, surface patterns, the shape
   and species of plants, the look of cars.
 - Lamp posts: placed by the `LAMP` rule in `tools/objects.ts`.
 - Which boundary has a fence and which a hedge is an estimate.
 - `ASSUMED` in `tools/ground.ts`: thickness of bridge decks, free height in the
   underpass, how deep banks continue under water, rail profile.
+- The width and colour of kerbs, and the relief of roofs under the photo detail.
 - Which surface gets which photo texture, and its scale.
 - What the seasons and the weather do to surfaces and plants, and which rooms
   have a light on. The light of the sun follows its true position.

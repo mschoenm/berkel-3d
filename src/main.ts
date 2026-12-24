@@ -2,12 +2,12 @@ import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRen
 import './style.css';
 import { Input } from './player/input.ts';
 import { Player } from './player/player.ts';
-import { createSolids, surroundings } from './player/solids.ts';
-import { createBuildings } from './world/buildings.ts';
-import { createGround } from './world/ground.ts';
-import { loadWorld } from './world/load.ts';
+import { createEarth } from './world/ground.ts';
+import { loadMetadata } from './world/load.ts';
 import { loadTextures } from './world/photos.ts';
-import { createStreet } from './world/street.ts';
+import { createStreetMaker } from './world/street.ts';
+import { World } from './world/world.ts';
+import { Quality } from './quality.ts';
 import { type Settings, approach, conditionsFor, readSettings, seasonOf, SEASONS, WEATHERS } from './weather/conditions.ts';
 import { createPanel } from './weather/panel.ts';
 import { createPrecipitation } from './weather/precipitation.ts';
@@ -18,8 +18,8 @@ import { rdToWgs84 } from './shared/coordinates.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** `?view=east,north,height,heading,pitch[,walk]` opens a given spot: metres from the centre, degrees. */
-function applyView(player: Player): void {
+/** `?view=east,north,height,heading,pitch[,walk]` opens a given spot: metres from the centre, degrees. Returns whether to walk. */
+function applyView(player: Player): boolean {
   const text = new URLSearchParams(location.search).get('view');
   const v = text?.split(',') ?? [];
   const n = v.slice(0, 5).map(Number);
@@ -28,13 +28,13 @@ function applyView(player: Player): void {
     player.place(Math.max(-r, Math.min(r, n[0])), n[2], Math.max(-r, Math.min(r, -n[1])));
     player.yaw = (-n[3] * Math.PI) / 180;
     player.pitch = Math.max(-1.55, Math.min(1.55, (n[4] * Math.PI) / 180));
-    if (v[5] === 'walk') player.setFlying(false);
-  } else {
-    // From the south, over the roofs, towards the centre.
-    player.place(player.reach * 0.1, 62, player.reach * 0.72);
-    player.yaw = 0.12;
-    player.pitch = -0.42;
+    return v[5] === 'walk';
   }
+  // Over the roofs, looking north to the centre.
+  player.place(20, 62, 144);
+  player.yaw = 0.12;
+  player.pitch = -0.42;
+  return false;
 }
 
 async function start(): Promise<void> {
@@ -43,30 +43,34 @@ async function start(): Promise<void> {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
-  const data = await loadWorld();
+  const metadata = await loadMetadata();
   const scene = new Scene();
   const camera = new PerspectiveCamera(65, 1, 0.15, 6000);
   camera.rotation.order = 'YXZ';
   const daylight = createDaylight(scene, renderer);
-  const { area } = data.metadata;
+  const { area } = metadata;
   const place = rdToWgs84(...area.centre);
   const query = new URLSearchParams(location.search);
   const settings: Settings = readSettings(query, { season: seasonOf(dutchClock(new Date()).month), weather: 'clear', hour: 13, wind: 0.2 });
   let target = conditionsFor(settings, place);
   const now = structuredClone(target);
-  setLamps(data.objects.lamps, area.radius);
+  setLamps(metadata.lamps, area.radius);
 
   const textures = await loadTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  const street = createStreet(data.objects, textures);
-  const solids = createSolids(data.ground, data.buildings, street.obstacles.build().getAttribute('position').array as Float32Array, area.radius);
-  const covered = (x: number, y: number, z: number) => solids.ceiling.heightsAt(x, z).some((h) => h > y + 0.5);
-  const ground = createGround(data.ground, textures, (east, north, height) => covered(east, height, -north));
-  const buildings = createBuildings(data.buildings, data.info, surroundings(data.ground, data.buildings), textures);
+  // Phones and tablets draw less far and with coarser shadows.
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch) daylight.setShadowSize(1024);
+  const streets = createStreetMaker(textures, touch ? 25 : 60);
+  const world = new World(metadata, textures, streets, touch ? 260 : 450);
+  const earth = createEarth(Math.min(...metadata.waterLevels, 0));
   const falling = createPrecipitation();
-  scene.add(ground, buildings.object, street.object, falling.object);
+  scene.add(earth, world.object, falling.object);
+  const covered = (x: number, y: number, z: number) => world.solids.ceiling.heightsAt(x, z).some((h) => h > y + 0.5);
 
-  const player = new Player(solids);
-  applyView(player);
+  const player = new Player(world.solids);
+  const walk = applyView(player);
+  await world.start(player.x, player.z, (done, all) => { $('loading-text').textContent = `Loading the model, ${Math.round((done / all) * 100)} %`; });
+  if (walk) player.setFlying(false);
 
   const mode = $<HTMLButtonElement>('mode');
   const showMode = () => {
@@ -102,7 +106,7 @@ async function start(): Promise<void> {
     changed();
     weatherPanel.dispatchEvent(new Event('refresh'));
   });
-  for (const s of data.metadata.sources) {
+  for (const s of metadata.sources) {
     const li = document.createElement('li');
     const a = document.createElement('a');
     a.href = s.url;
@@ -110,12 +114,13 @@ async function start(): Promise<void> {
     li.append(a, ` (${s.licence})${s.note ? `. ${s.note}` : ''}`);
     $('credits').append(li);
   }
-  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  if (touch) document.body.classList.add('touch');
   const input = new Input(player, { view: renderer.domElement, stick: $('stick'), up: $('up'), down: $('down') }, toggleMode);
   showMode();
 
+  const quality = new Quality(Math.min(devicePixelRatio, 2), () => resize());
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(quality.ratio);
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -127,6 +132,7 @@ async function start(): Promise<void> {
   renderer.setAnimationLoop((time) => {
     // After a pause, continue where the visitor was instead of leaping ahead.
     const dt = Math.max(0, Math.min(0.1, (time - last) / 1000));
+    quality.frame(time - last);
     last = time;
     player.update(input.intent(), dt);
     camera.position.set(player.x, player.y, player.z);
@@ -134,9 +140,12 @@ async function start(): Promise<void> {
     const seconds = time / 1000;
     approach(now, target, 1 - Math.exp(-dt * 2.2));
     setWeather(now, seconds % 3600);
-    street.setLamps(now.lamps);
+    streets.setLamps(now.lamps);
     daylight.apply(now, seconds);
     daylight.follow(camera.position);
+    earth.position.x = camera.position.x;
+    earth.position.z = camera.position.z;
+    world.update(player.x, player.z);
     falling.update({
       dt, seconds: seconds % 3600, rain: now.rain, snow: now.snowfall, wind: now.wind,
       brightness: 0.25 + 0.75 * Math.min(1, now.ambient), sheltered: covered(player.x, player.y, player.z), pixels: renderer.domElement.height,

@@ -71,7 +71,8 @@ function card(t: Triangles, centre: Vector3, size: number, middle: Vector3, rnd:
   t.indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
 }
 
-export function treeShape(seed: number): TreeShape {
+/** `far` leaves out twigs and most leaves, for trees too far away to tell. */
+export function treeShape(seed: number, far = false): TreeShape {
   const rnd = random(seed * 7919 + 13);
   const wood = new Triangles();
   const leaves = new Triangles();
@@ -97,7 +98,7 @@ export function treeShape(seed: number): TreeShape {
     const reach = RADIUS * (0.95 - 0.55 * f) * (0.8 + rnd() * 0.3);
     const to = inCrown(from.clone().add(new Vector3(Math.cos(a) * reach, reach * (0.45 + 0.7 * f), Math.sin(a) * reach)), 0.85);
     limb(wood, from, to, 0.05 * (1.2 - 0.6 * f), 0.015, 4);
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < (far ? 0 : 4); j++) {
       const s = from.clone().lerp(to, 0.35 + j * 0.2);
       const e = inCrown(s.clone().add(new Vector3(rnd() - 0.5, rnd() * 0.7 - 0.05, rnd() - 0.5).multiplyScalar(1.5)), 0.97);
       limb(wood, s, e, 0.016, 0.006, 3);
@@ -110,11 +111,12 @@ export function treeShape(seed: number): TreeShape {
     }
   }
   // Fill the outside of the crown evenly.
-  for (let i = 0; i < 46; i++) {
-    const y = 1 - (2 * (i + 0.5)) / 46;
+  const outer = far ? 40 : 46;
+  for (let i = 0; i < outer; i++) {
+    const y = 1 - (2 * (i + 0.5)) / outer;
     const r = Math.sqrt(1 - y * y);
     const p = new Vector3(Math.cos(i * 2.399) * r * RADIUS, y * crown, Math.sin(i * 2.399) * r * RADIUS).multiplyScalar(0.78 + rnd() * 0.06).add(middle);
-    card(leaves, p, 1.2 + rnd() * 0.4, middle, rnd);
+    card(leaves, p, (far ? 1.7 : 1.2) + rnd() * 0.4, middle, rnd);
   }
   return { wood: wood.build(), leaves: leaves.build() };
 }
@@ -137,4 +139,22 @@ export function bushShape(seed: number): TreeShape {
     card(leaves, p, RADIUS * (0.95 + rnd() * 0.3), middle, rnd);
   }
   return { wood: wood.build(), leaves: leaves.build() };
+}
+
+/** A handful of grass blades, 1 high and 1 wide. */
+export function tuftShape(): BufferGeometry {
+  const rnd = random(77);
+  const t = new Triangles();
+  const up = new Vector3(0, 1, 0);
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * Math.PI * 2;
+    const from = new Vector3(Math.cos(i * 2.4) * 0.3 * rnd(), -0.1, Math.sin(i * 2.4) * 0.3 * rnd());
+    const tip = from.clone().add(new Vector3(Math.cos(a) * 0.35 * rnd(), 0.65 + rnd() * 0.45, Math.sin(a) * 0.35 * rnd()));
+    const side = new Vector3(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(0.05);
+    const k = t.positions.length / 3;
+    for (const p of [from.clone().add(side), from.clone().sub(side), tip]) t.vertex(p, up, 0, 0);
+    t.indices.push(k, k + 1, k + 2);
+  }
+  // The other shapes are divided by the size of a tree.
+  return t.build().scale(RADIUS, HEIGHT, RADIUS);
 }

@@ -6,7 +6,7 @@
  * vertex, padded to 4 bytes), uint32 triangle indices. Positions are local
  * coordinates divided by the scale in the header. Both arrays hold differences
  * with the previous vertex or index, which compress to about half the size.
- * The ground ends with one byte of greenness per vertex.
+ * The ground ends with bytes per vertex: how green it is, and whether sheltered.
  */
 import type { SurfaceKind } from './surfaces.ts';
 
@@ -24,10 +24,15 @@ export interface Mesh {
   groups: MeshGroup[];
   /** How green the aerial photo is at each vertex, 0..255. */
   green?: Uint8Array;
+  /** 1 at vertices with a roof above, where rain and snow do not come. */
+  sheltered?: Uint8Array;
 }
 
+/** Extra bytes per vertex, in the order in which they follow the indices. */
+const CHANNELS = ['green', 'sheltered'] as const;
+
 interface MeshHeader {
-  green?: boolean;
+  channels: (typeof CHANNELS)[number][];
   vertices: number;
   indices: number;
   scale: [number, number, number];
@@ -45,9 +50,11 @@ export interface BuildingInfo {
   /** Lowest ground and highest roof point, NAP. */
   ground: number;
   top: number;
-  /** Index ranges in the building mesh. */
+  /** Area seen from above, square metres. */
+  footprint: number;
   /** Colour of the roof in the aerial photo, 0xrrggbb. */
   roofColour?: number;
+  /** Index ranges in the building mesh. */
   walls: [start: number, count: number];
   roofs: [start: number, count: number];
 }
@@ -72,8 +79,23 @@ export interface Objects {
   blocks: { kind: 'canopy' | 'hut' | 'jetty' | 'hedge'; outline: [number, number][]; bottom: number; top: number }[];
 }
 
+/** Made by `src/invented/facades.ts`. Places in local metres, directions as unit vectors. */
+export interface Facades {
+  /** Centre, outward direction, size, kind (0 window, 1 door, 2 garage) and a number from 0 to 1 for variation. */
+  openings: [...Place, nx: number, ny: number, width: number, height: number, kind: number, seed: number][];
+  /** Boards and gutters along the edges of roofs, with their kind of colour. */
+  trims: [...Place, ...Place, colour: number][];
+}
+
+/** What a tile holds besides its meshes and its picture. */
+export interface TileInfo { buildings: BuildingInfo[]; objects: Objects; facades: Facades }
+
 export interface Metadata {
   area: { centre: [number, number]; radius: number };
+  tileSize: number;
+  tiles: string[];
+  /** All lamp posts, for the map of their light. */
+  lamps: Objects['lamps'];
   sources: { name: string; licence: string; url: string; note?: string }[];
   counts: Record<string, number>;
   waterLevels: number[];
@@ -92,7 +114,7 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
   const bits = extent / 32000 <= 0.01 ? 16 : 32;
   const xy = bits === 16 ? Math.max(extent / 32000, 0.001) : 0.002;
   const scale: [number, number, number] = [xy, xy, Z_SCALE];
-  const header: MeshHeader = { vertices: n, indices: mesh.indices.length, scale, bits, groups: mesh.groups, green: !!mesh.green };
+  const header: MeshHeader = { vertices: n, indices: mesh.indices.length, scale, bits, groups: mesh.groups, channels: CHANNELS.filter((c) => mesh[c]) };
   let json = new TextEncoder().encode(JSON.stringify(header));
   if (json.length % 4) {
     const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(32);
@@ -100,7 +122,7 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
     json = padded;
   }
   const posBytes = Math.ceil((n * 3 * (bits / 8)) / 4) * 4;
-  const out = new Uint8Array(8 + json.length + posBytes + mesh.indices.length * 4 + (mesh.green ? n : 0));
+  const out = new Uint8Array(8 + json.length + posBytes + mesh.indices.length * 4 + header.channels.length * n);
   const view = new DataView(out.buffer);
   view.setUint32(0, MAGIC, true);
   view.setUint32(4, json.length, true);
@@ -115,7 +137,7 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
   }
   const idx = new Uint32Array(out.buffer, 8 + json.length + posBytes, mesh.indices.length);
   for (let i = 0; i < idx.length; i++) idx[i] = mesh.indices[i] - (i ? mesh.indices[i - 1] : 0);
-  if (mesh.green) out.set(mesh.green, out.length - n);
+  header.channels.forEach((c, i) => out.set(mesh[c]!, out.length - (header.channels.length - i) * n));
   return out;
 }
 
@@ -138,5 +160,7 @@ export function decodeMesh(buffer: ArrayBuffer): Mesh {
   const indices = new Uint32Array(buffer.slice(at + posBytes, at + posBytes + header.indices * 4));
   for (let i = 1; i < indices.length; i++) indices[i] += indices[i - 1];
   const end = at + posBytes + header.indices * 4;
-  return { positions, indices, groups: header.groups, ...(header.green ? { green: new Uint8Array(buffer.slice(end, end + header.vertices)) } : {}) };
+  const mesh: Mesh = { positions, indices, groups: header.groups };
+  header.channels.forEach((c, i) => { mesh[c] = new Uint8Array(buffer.slice(end + i * header.vertices, end + (i + 1) * header.vertices)); });
+  return mesh;
 }

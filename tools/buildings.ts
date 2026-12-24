@@ -114,7 +114,7 @@ export function buildBuildings(area: Area, bag: Sources['bag'], ground: (x: numb
       }
       return [start, indices.length - start];
     };
-    info.push({ id: b.id, year: b.year, roof: b.roof, storeys: b.storeys, ground: round(b.base), top: round(b.top), walls: add(b.walls), roofs: add(b.roofs) });
+    info.push({ id: b.id, year: b.year, roof: b.roof, storeys: b.storeys, ground: round(b.base), top: round(b.top), walls: add(b.walls), roofs: add(b.roofs), footprint: 0 });
   }
   return {
     mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices), groups: [{ kind: 'building', start: 0, count: indices.length }] },

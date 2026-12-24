@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Texture,
+  BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, type Texture, Vector3,
 } from 'three';
 import { SURFACE_LOOKS } from '../invented/palette.ts';
 import type { Mesh as MeshData } from '../shared/format.ts';
@@ -9,22 +9,22 @@ import { weathered } from '../weather/surface.ts';
 import type { SurfaceTexture, SurfaceTextures } from './photos.ts';
 import { createWater } from './water.ts';
 
+/** Uniforms for the picture of a tile: north-west corner in the scene and 1 / side. */
+export interface Overlay { overlayMap: { value: Texture }; overlayPlace: { value: Vector3 } }
+
 const GREEN = new Set<SurfaceKind>(['grass', 'planting', 'shrubs', 'woodland', 'bank', 'semiPaved', 'outside']);
 const PAVED = new Set<SurfaceKind>(['asphalt', 'cycleway', 'pavers', 'tiles', 'concrete', 'synthetic', 'yard']);
 
 const TRODDEN = new Set<SurfaceKind>(['asphalt', 'cycleway', 'pavers']);
 
-/** `shelteredAt` tells where a roof keeps rain and snow out, such as the underpass. */
-export function createGround(data: MeshData, textures: SurfaceTextures, shelteredAt: (x: number, y: number, z: number) => boolean): Group {
+export function createGround(data: MeshData, textures: SurfaceTextures, overlay: Overlay): Group {
   const object = new Group();
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(toScene(data.positions), 3));
   geometry.setIndex(new BufferAttribute(data.indices, 1));
   geometry.computeVertexNormals();
   if (data.green) geometry.setAttribute('green', new BufferAttribute(data.green, 1, true));
-  const sheltered = new Uint8Array(data.positions.length / 3);
-  const p = data.positions;
-  for (let i = 0; i < sheltered.length; i++) if (shelteredAt(p[i * 3], p[i * 3 + 1], p[i * 3 + 2])) sheltered[i] = 255;
+  const sheltered = (data.sheltered ?? new Uint8Array(data.positions.length / 3)).map((v) => v * 255);
   geometry.setAttribute('sheltered', new BufferAttribute(sheltered, 1, true));
 
   for (const group of data.groups) {
@@ -41,7 +41,7 @@ export function createGround(data: MeshData, textures: SurfaceTextures, sheltere
     }
     const look = SURFACE_LOOKS[group.kind];
     const material = new MeshStandardMaterial({ color: look.colour, roughness: look.roughness, envMapIntensity: 0.6 });
-    if (look.pattern !== 'plain') mapToWorld(material, textures(look.pattern), look.size);
+    if (look.pattern !== 'plain') mapToWorld(material, textures(look.pattern), look.size, group.kind === 'outside' ? null : overlay);
     if (group.kind === 'yard' && data.green) addLawns(material, textures('grass').map);
     weathered(material, { sheltered: true, green: GREEN.has(group.kind), puddles: PAVED.has(group.kind), trodden: TRODDEN.has(group.kind) });
     const mesh = new Mesh(part, material);
@@ -51,14 +51,25 @@ export function createGround(data: MeshData, textures: SurfaceTextures, sheltere
     object.add(mesh);
   }
 
-  // Neighbouring surfaces do not share every corner, which leaves pinholes of
-  // less than a pixel. Behind them lies dull earth instead of bright sky.
-  let lowest = Infinity;
-  for (let i = 2; i < data.positions.length; i += 3) lowest = Math.min(lowest, data.positions[i]);
-  const earth = new Mesh(new CircleGeometry(1400, 48).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x55564f, fog: false }));
-  earth.position.y = lowest - 3;
-  object.add(earth);
   return object;
+}
+
+/**
+ * Neighbouring surfaces do not share every corner, which leaves pinholes of
+ * less than a pixel. Behind them lies dull earth instead of bright sky.
+ */
+export function createEarth(lowest: number): Mesh {
+  // Small triangles close by: very large ones under the camera lose depth precision.
+  const disc = new RingGeometry(0.001, 1, 48, 20);
+  const p = disc.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const far = 1400 * Math.hypot(p.getX(i), p.getY(i)) ** 2;
+    p.setXY(i, p.getX(i) * far, p.getY(i) * far);
+  }
+  const earth = new Mesh(disc.rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x55564f }));
+  earth.frustumCulled = false;
+  earth.position.y = lowest - 3;
+  return earth;
 }
 
 /**
@@ -66,8 +77,9 @@ export function createGround(data: MeshData, textures: SurfaceTextures, sheltere
  * walls, so the data files need no texture coordinates. Slow noise varies the
  * brightness and hides the repetition.
  */
-function mapToWorld(material: MeshStandardMaterial, { map, relief }: SurfaceTexture, size: number): void {
+function mapToWorld(material: MeshStandardMaterial, { map, relief }: SurfaceTexture, size: number, overlay: Overlay | null): void {
   material.onBeforeCompile = (shader) => {
+    if (overlay) Object.assign(shader.uniforms, overlay);
     shader.uniforms.surfaceMap = { value: map };
     shader.uniforms.reliefMap = { value: relief };
     shader.uniforms.surfaceScale = { value: 1 / size };
@@ -75,20 +87,24 @@ function mapToWorld(material: MeshStandardMaterial, { map, relief }: SurfaceText
       .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nvarying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;\nvFacing = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nvarying vec3 vFacing;\nuniform sampler2D surfaceMap, reliefMap;\nuniform float surfaceScale;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nvarying vec3 vFacing;\nuniform sampler2D surfaceMap, reliefMap;\nuniform float surfaceScale;\nuniform sampler2D overlayMap;\nuniform vec3 overlayPlace;')
       .replace('#include <map_fragment>', `
         bool level = abs(vFacing.y) > 0.5;
         vec2 place = level ? vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
         vec3 pattern = texture2D(surfaceMap, place * surfaceScale).rgb;
         float patches = spotNoise(place * 0.31) * 0.45 + spotNoise(place * 0.07 + 40.0) * 0.55;
-        diffuseColor.rgb *= pattern * (0.8 + 0.4 * patches);`)
+        diffuseColor.rgb *= pattern * (0.8 + 0.4 * patches);
+        ${overlay ? `float mark = (texture2D(overlayMap, (vPlace.xz - overlayPlace.xy) * overlayPlace.z).g - 0.5) * 2.0;
+        if (!level || vSheltered > 0.5) mark = 0.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.375, 0.36) * (0.7 + 0.4 * pattern.g), 0.8 * smoothstep(0.62, 0.8, -mark));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.66, 0.63) * (0.55 + 0.5 * pattern.g), 0.92 * smoothstep(0.15, 0.6, mark));` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${relief ? `if (level) {
           vec3 bump = texture2D(reliefMap, place * surfaceScale).xyz * 2.0 - 1.0;
           normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
         }` : ''}`);
   };
-  material.customProgramCacheKey = () => `surface${relief ? '-relief' : ''}`;
+  material.customProgramCacheKey = () => `surface${relief ? '-relief' : ''}${overlay ? '-overlay' : ''}`;
 }
 
 /** Turns a yard into lawn where the aerial photo is green. */
