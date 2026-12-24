@@ -55,6 +55,12 @@ with `<rd>` = `http://www.opengis.net/def/crs/EPSG/0/28992`
 - Maximum 1000 per page; follow `links[rel=next]`.
 - Surface material is in `fysiek_voorkomen`, road use in `functie`.
 
+- The surfaces at `relatieve_hoogteligging` 0 cover the ground completely and
+  without overlap. Bridges are at 1, the underpass at -1.
+- The strip of wall above a tunnel mouth lies between the ramp and the tunnel,
+  so those two polygons do not touch.
+- Railway tracks are in `spoor`; there are none in the starting area.
+
 ## AHN
 
 `https://service.pdok.nl/rws/ahn/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage&CoverageId=dtm_05m&format=image/tiff&subset=x(91933,92333)&subset=y(444967,445367)`
@@ -62,6 +68,11 @@ with `<rd>` = `http://www.opengis.net/def/crs/EPSG/0/28992`
 - `dtm_05m` is bare ground, `dsm_05m` includes buildings and trees.
 - Float32 GeoTIFF, deflate, 800 x 800 cells. Expect no-data cells: under
   buildings and on water in the terrain model.
+- The big pond in the north-west was enlarged after the height survey: AHN still
+  has land where the BGT and the aerial photo show water. The BGT decides where
+  water is; AHN only gives its level.
+- Water levels found: about -2.2 m NAP in the canals and -4.7 to -5.9 m in the
+  polder ditches and ponds.
 
 ## Aerial photo
 

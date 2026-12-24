@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#20323a">
+<title>Berkel 3D</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the neighbourhood"></canvas>
+<div id="loading" role="status"><h1>Berkel 3D</h1><p id="loading-text">Loading the neighbourhood…</p></div>
+<div id="hud" hidden>
+  <div id="bar">
+    <button id="mode" type="button"></button>
+    <button id="help-toggle" type="button" aria-expanded="false" aria-controls="help">Help</button>
+  </div>
+  <section id="help" hidden>
+    <div class="keys">
+      <p><b>Look</b> click the view and move the mouse, or drag. Esc frees the mouse</p>
+      <p><b>Move</b> W A S D or arrow keys, Shift to go faster</p>
+      <p><b>Walk or fly</b> F</p>
+      <p><b>Up and down when flying</b> E or Space, and Q</p>
+    </div>
+    <div class="fingers">
+      <p><b>Move</b> left thumb: touch and push</p>
+      <p><b>Look</b> right thumb: drag</p>
+      <p><b>Up and down when flying</b> the arrows on the right</p>
+    </div>
+    <h2>Data</h2>
+    <ul id="credits"></ul>
+    <p class="note">Shapes and heights are measured. Colours and surface textures are not.</p>
+  </section>
+  <div id="stick" hidden><i></i></div>
+  <div id="lift"><button id="up" type="button" aria-label="Up">▲</button><button id="down" type="button" aria-label="Down">▼</button></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "area": {
+    "centre": [
+      92133,
+      445167
+    ],
+    "radius": 200
+  },
+  "sources": [
+    {
+      "name": "3DBAG v20250903, by tudelft3d and 3DGI",
+      "licence": "CC BY 4.0",
+      "url": "https://3dbag.nl",
+      "note": "Converted from CityJSON; walls extended to the ground."
+    },
+    {
+      "name": "BGT, Kadaster via PDOK",
+      "licence": "CC0 1.0",
+      "url": "https://www.pdok.nl"
+    },
+    {
+      "name": "AHN, Rijkswaterstaat via PDOK",
+      "licence": "CC0 1.0",
+      "url": "https://www.ahn.nl"
+    }
+  ],
+  "counts": {
+    "buildings": 392,
+    "surfaces": 1110,
+    "bridges": 11,
+    "tracks": 0
+  },
+  "waterLevels": [
+    -5.91,
+    -5.89,
+    -5.86,
+    -5.53,
+    -5.36,
+    -5.28,
+    -5.27,
+    -4.67,
+    -2.18
+  ]
+}
