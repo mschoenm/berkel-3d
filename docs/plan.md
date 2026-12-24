@@ -1,0 +1,32 @@
+# Plan
+
+## Decided by the owner
+
+- Model the 200 m around the centre accurately in 3D; may be extended later.
+- You can move around in it, and play with seasons and weather.
+- Runs in the browser, hosted on GitHub Pages.
+- Development happens in Claude cloud sessions.
+
+## Assumed (change if the owner says otherwise)
+
+- TypeScript, Three.js, Vite.
+- Realistic look rather than a stylised scale model.
+- Facades are generated from building year, height and type. The owner's own
+  photos may refine specific houses later.
+
+## Milestones
+
+1. **Data pipeline.** One command fetches the sources for the configured centre
+   and radius and writes compact files for the viewer. Generated files are
+   committed so the site builds without the geodata services. Tests cover
+   paging, dropping historic features, and coordinate conversion.
+2. **Base model.** Terrain, ground surfaces, water, railway and buildings with
+   real roof shapes. Fly and walk controls, collision with buildings, and touch
+   controls for phones.
+3. **Street detail.** Generated facades, roofs, trees at the spot and height
+   derived from the height data, hedges, fences, lamp posts, parked cars, bridges and quays.
+4. **Seasons and weather.** Leaf and grass colours, bare trees, snow cover; sun,
+   cloud, rain, snow, fog, wind; time of day with the true sun position for the
+   location and date, lamps lit at night.
+5. **Performance.** Smooth on an ordinary laptop, usable on a phone.
+6. **Growing the area.** Split into tiles once the area goes well beyond 200 m.
