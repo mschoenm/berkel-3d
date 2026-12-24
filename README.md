@@ -3,11 +3,29 @@
 A walkable 3D model of a neighbourhood in Berkel en Rodenrijs, the Netherlands, built from
 Dutch open geodata. It runs in the browser, with changing seasons and weather.
 
-**Status:** repository set up; the viewer itself still has to be built.
+**Status:** terrain, ground surfaces, water, bridges, the underpass and all buildings with
+their real roof shapes are in, and you can walk and fly through them. Facades, trees,
+seasons and weather come next.
+
 See [docs/plan.md](docs/plan.md) for the plan and
 [docs/data-sources.md](docs/data-sources.md) for the data.
 
 Every push to `main` is published with GitHub Pages.
+
+## Commands
+
+Needs Node 22.18 or newer.
+
+```
+npm ci
+npm run dev        # viewer on this machine
+npm test           # pipeline and collision tests
+npm run build      # site in dist/
+npm run data       # rebuild public/data from the sources (--refresh downloads again)
+```
+
+To move or enlarge the area, change `area.config.json` and run `npm run data`.
+How it works: [docs/architecture.md](docs/architecture.md).
 
 ## Data credits
 

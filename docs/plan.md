@@ -16,13 +16,14 @@
 
 ## Milestones
 
-1. **Data pipeline.** One command fetches the sources for the configured centre
+1. **Data pipeline.** (built) One command fetches the sources for the configured centre
    and radius and writes compact files for the viewer. Generated files are
    committed so the site builds without the geodata services. Tests cover
    paging, dropping historic features, and coordinate conversion.
-2. **Base model.** Terrain, ground surfaces, water, railway and buildings with
+2. **Base model.** (built) Terrain, ground surfaces, water, railway and buildings with
    real roof shapes. Fly and walk controls, collision with buildings, and touch
-   controls for phones.
+   controls for phones. There is no railway within 200 m: the nearest track is
+   about 750 m away. The pipeline draws tracks once the area reaches them.
 3. **Street detail.** Generated facades, roofs, trees at the spot and height
    derived from the height data, hedges, fences, lamp posts, parked cars, bridges and quays.
 4. **Seasons and weather.** Leaf and grass colours, bare trees, snow cover; sun,
