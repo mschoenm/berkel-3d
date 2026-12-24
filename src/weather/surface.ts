@@ -73,7 +73,12 @@ export function setLamps(lamps: Objects['lamps'], half: number): void {
   weather.uPoolArea.value.set(-half, 2 * half, low, high - low);
 }
 
+/** Metres up to which tufts of grass are drawn. */
+export const GRASS_REACH = 40;
+
 export interface SurfaceOptions {
+  /** Shrinks away at a distance, for tufts of grass. */
+  fades?: boolean;
   /** Grass and plants change colour with the season. */
   green?: boolean;
   /** Paving gets puddles. */
@@ -139,6 +144,7 @@ export function weathered<T extends Material>(material: T, o: SurfaceOptions = {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vSpot;\n${o.sheltered ? 'attribute float sheltered;\nvarying float vSheltered;' : ''}${o.plant ? PLANT_PARS : ''}`)
       .replace('#include <project_vertex>', `${o.plant ? plantVertex(o.plant) : ''}
+        ${o.fades ? `transformed *= 1.0 - smoothstep(${(GRASS_REACH * 0.45).toFixed(1)}, ${GRASS_REACH.toFixed(1)}, distance((modelMatrix * vec4(root.x, instanceMatrix[3].y, root.y, 1.0)).xyz, cameraPosition));` : ''}
         ${o.sheltered ? 'vSheltered = sheltered;' : ''}
         #include <project_vertex>
         vec4 spot = vec4(transformed, 1.0);

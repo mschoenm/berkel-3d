@@ -79,6 +79,11 @@ with `<rd>` = `http://www.opengis.net/def/crs/EPSG/0/28992`
 `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0` (WMS 1.3.0), layer
 `Actueel_orthoHR`, `crs=EPSG:28992`. Good for sampling roof and ground colours.
 
+The photo has 8 cm pixels. The model asks for one picture of 1024 pixels per
+100 m tile for road markings and roof detail; one coarse picture of the whole
+area gives the colours. Tall buildings lean a little, so roofs can be off by some
+decimetres.
+
 The service only delivers JPEG, at most 2500 pixels a side. CC BY 4.0.
 
 ## Cadastral map

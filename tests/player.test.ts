@@ -2,20 +2,27 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { decodeMesh, type BuildingInfo } from '../src/shared/format.ts';
+import { decodeMesh, type BuildingInfo, type Metadata, type TileInfo } from '../src/shared/format.ts';
 import { Player, EYE } from '../src/player/player.ts';
 import { closestPoint } from '../src/player/triangles.ts';
-import { createSolids } from '../src/player/solids.ts';
+import { WorldSolids, tileSolids } from '../src/player/solids.ts';
 
 const file = (name: string) => new URL(`../public/data/${name}`, import.meta.url);
 const mesh = (name: string) => {
   const b = gunzipSync(readFileSync(file(name)));
   return decodeMesh(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
 };
-const buildings = mesh('buildings.bin');
-const info = JSON.parse(readFileSync(file('buildings.json'), 'utf8')) as BuildingInfo[];
-const { area } = JSON.parse(readFileSync(file('metadata.json'), 'utf8'));
-const solids = createSolids(mesh('ground.bin'), buildings, new Float32Array(), area.radius);
+const { area, tiles } = JSON.parse(readFileSync(file('metadata.json'), 'utf8')) as Metadata;
+const solids = new WorldSolids(area.radius);
+/** Every building with a corner of its roof. */
+const buildings: { b: BuildingInfo; corner: number[] }[] = [];
+for (const t of tiles) {
+  const walls = mesh(`tiles/${t}/buildings.bin`);
+  solids.add(tileSolids(mesh(`tiles/${t}/ground.bin`), walls, new Float32Array()));
+  for (const b of (JSON.parse(readFileSync(file(`tiles/${t}/info.json`), 'utf8')) as TileInfo).buildings) {
+    if (b.roofs[1]) buildings.push({ b, corner: [0, 1].map((k) => walls.positions[walls.indices[b.roofs[0]] * 3 + k]) });
+  }
+}
 const still = { right: 0, ahead: 0, up: 0, fast: false };
 
 function walkerAt(east: number, north: number, y = 100): Player {
@@ -52,9 +59,7 @@ describe('walking in the model', () => {
 
   it('does not enter buildings from any side', () => {
     let tried = 0;
-    for (const b of info.filter((_, i) => i % 6 === 0)) {
-      const v = buildings.indices[b.roofs[0]] * 3;
-      const [east, north] = [buildings.positions[v], buildings.positions[v + 1]];
+    for (const { b, corner: [east, north] } of buildings.filter((_, i) => i % 6 === 0)) {
       if (Math.abs(east) > area.radius - 20 || Math.abs(north) > area.radius - 20) continue;
       for (let a = 0; a < 4; a++) {
         const p = walkerAt(east + Math.cos(a * 1.57) * 12, north + Math.sin(a * 1.57) * 12);
@@ -92,8 +97,8 @@ describe('the underpass and bridges', () => {
 describe('flying', () => {
   it('is stopped by roofs, walls and the ground', () => {
     const p = new Player(solids);
-    const v = buildings.indices[info[40].roofs[0]] * 3;
-    p.place(buildings.positions[v] + 0.5, info[40].top + 20, -buildings.positions[v + 1]);
+    const { b, corner } = buildings[40];
+    p.place(corner[0] + 0.5, b.top + 20, -corner[1]);
     for (let i = 0; i < 600; i++) p.update({ ...still, up: -1, fast: true }, 1 / 60);
     expect(Math.min(...[...solids.floor.heightsAt(p.x, p.z), ...solids.water.heightsAt(p.x, p.z)].map((h) => p.y - h))).toBeGreaterThan(0.25);
     expect(inside(p)).toBe(false);

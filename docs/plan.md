@@ -29,5 +29,8 @@
 4. **Seasons and weather.** (built) Leaf and grass colours, bare trees, snow cover; sun,
    cloud, rain, snow, fog, wind; time of day with the true sun position for the
    location and date, lamps lit at night.
-5. **Performance.** Smooth on an ordinary laptop, usable on a phone.
-6. **Growing the area.** Split into tiles once the area goes well beyond 200 m.
+5. **Performance.** (built) Simple plants further away, a resolution that adapts to
+   the machine, and a lighter version on touch screens. Frame rate on a real laptop
+   and phone still has to be checked.
+6. **Growing the area.** (built) The model is split into tiles of 100 m that load
+   around the visitor. Tried with a radius of 500 m; the published area stays 200 m.

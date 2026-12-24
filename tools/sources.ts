@@ -23,6 +23,8 @@ export interface Sources {
   /** Cadastral boundaries: where gardens meet. */
   parcels: Feature[];
   photo: Photo;
+  /** The photo in full detail for a part of the area, in local metres. */
+  photoOf: (name: string, bounds: Bbox, pixels: number) => Promise<Uint8Array>;
 }
 
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
@@ -54,5 +56,8 @@ export async function loadSources(area: Area, cacheDir: string, refresh: boolean
   const parcels = parse(await get('parcels.json', async () => json((await fetchPages<Feature>(parcelUrl(bbox), download)).features)));
   const pixels = Math.min(2500, area.radius * 8);
   const photo = readPhoto(await get('photo.jpg', () => download(photoUrl(bbox, pixels))), area.radius);
-  return { parcels, photo, bgt, bag, bagVersion: /\/(v\d+)\//.exec(bag[0]?.self ?? '')?.[1] ?? 'unknown', dtm, dsm };
+  const [cx, cy] = area.centre;
+  const photoOf = (name: string, [x0, y0, x1, y1]: Bbox, size: number) =>
+    get(`photo-${name}.jpg`, () => download(photoUrl([cx + x0, cy + y0, cx + x1, cy + y1], size)));
+  return { parcels, photo, photoOf, bgt, bag, bagVersion: /\/(v\d+)\//.exec(bag[0]?.self ?? '')?.[1] ?? 'unknown', dtm, dsm };
 }

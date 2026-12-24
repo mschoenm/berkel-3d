@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { openingsOf } from '../src/invented/facades.ts';
+import { tileAt, tileBounds } from '../src/shared/tiles.ts';
 import { surroundings } from '../src/player/solids.ts';
-import { decodeMesh, type BuildingInfo, type Mesh, type Objects } from '../src/shared/format.ts';
+import { decodeMesh, type Mesh, type Metadata, type TileInfo } from '../src/shared/format.ts';
 import { boundaryRuns, dropSatellites, parkingBays, smallestBox } from '../tools/objects.ts';
 import { greenAt } from '../tools/photo.ts';
 import type { Raster } from '../tools/raster.ts';
@@ -77,23 +77,42 @@ describe('the committed model', () => {
     const b = gunzipSync(file(name));
     return decodeMesh(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
   };
-  const [ground, buildings] = [mesh('ground.bin'), mesh('buildings.bin')];
-  const info = JSON.parse(file('buildings.json').toString()) as BuildingInfo[];
-  const objects = JSON.parse(file('objects.json').toString()) as Objects;
-  const around = surroundings(ground, buildings);
+  const { tiles } = JSON.parse(file('metadata.json').toString()) as Metadata;
+  const all = tiles.map((t) => ({
+    ground: mesh(`tiles/${t}/ground.bin`), buildings: mesh(`tiles/${t}/buildings.bin`), info: JSON.parse(file(`tiles/${t}/info.json`).toString()) as TileInfo,
+  }));
+  const views = all.map((t) => surroundings(t.ground, t.buildings));
+  const roofAt = (x: number, y: number) => Math.max(...views.map((v) => v.roofAt(x, y)));
 
   it('has no trees or cars inside buildings', () => {
-    for (const [x, y] of [...objects.trees, ...objects.cars]) expect(around.roofAt(x, y)).toBe(-Infinity);
+    for (const { info } of all) for (const [x, y] of [...info.objects.trees, ...info.objects.cars]) expect(roofAt(x, y)).toBe(-Infinity);
   });
 
-  it('gives houses a door and windows that are not covered by a neighbour', () => {
-    const houses = info.filter((b) => b.top - b.ground > 6);
+  it('gives houses doors, and no windows behind a neighbour', () => {
     let doors = 0;
-    for (const b of houses) {
-      const list = openingsOf(b, buildings, 'house', around);
-      if (list.some((o) => o.kind === 'door')) doors++;
-      for (const o of list) expect(around.roofAt(o.x + o.nx * 0.5, o.y + o.ny * 0.5)).toBeLessThan(o.z + 0.5);
+    const houses = new Set(all.flatMap((t) => t.info.buildings).filter((b) => b.top - b.ground > 6).map((b) => b.id)).size;
+    for (const { info } of all) {
+      for (const [x, y, z, nx, ny, , , kind] of info.facades.openings) {
+        if (kind === 1) doors++;
+        expect(roofAt(x + nx * 0.5, y + ny * 0.5)).toBeLessThan(z + 0.5);
+      }
     }
-    expect(doors / houses.length).toBeGreaterThan(0.85);
+    expect(doors / houses).toBeGreaterThan(0.85);
+  });
+
+  it('keeps everything of a tile in or near that tile', () => {
+    const grid = { half: 200, size: 100 };
+    tiles.forEach((name, i) => {
+      for (const o of [...all[i].info.objects.trees, ...all[i].info.objects.cars]) expect(tileAt(grid, o[0], o[1])).toBe(name);
+      const p = all[i].buildings.positions;
+      const [x0, y0, x1, y1] = tileBounds(grid, name);
+      // Only the outermost tiles hold parts of buildings beyond their border.
+      for (let k = 0; k < p.length; k += 3) {
+        if (x0 > -200) expect(p[k]).toBeGreaterThan(x0 - 0.02);
+        if (x1 < 200) expect(p[k]).toBeLessThan(x1 + 0.02);
+        if (y0 > -200) expect(p[k + 1]).toBeGreaterThan(y0 - 0.02);
+        if (y1 < 200) expect(p[k + 1]).toBeLessThan(y1 + 0.02);
+      }
+    });
   });
 });

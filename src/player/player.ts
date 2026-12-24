@@ -1,4 +1,4 @@
-import type { TriangleIndex } from './triangles.ts';
+import type { Surfaces } from './triangles.ts';
 
 export const EYE = 1.7;
 /** Highest kerb or step to walk up, and highest edge to walk down. */
@@ -14,13 +14,13 @@ const MAX_HEIGHT = 350;
 
 export interface Solids {
   /** Everything one can stand on. */
-  floor: TriangleIndex;
+  floor: Surfaces;
   /** Undersides of bridges and tunnel ceilings. */
-  ceiling: TriangleIndex;
-  water: TriangleIndex;
-  buildings: TriangleIndex;
+  ceiling: Surfaces;
+  water: Surfaces;
+  buildings: Surfaces;
   /** Fences, cars, trunks and posts; these stop walkers only. */
-  objects: TriangleIndex;
+  objects: Surfaces;
   /** Half the side of the modelled square. */
   half: number;
 }

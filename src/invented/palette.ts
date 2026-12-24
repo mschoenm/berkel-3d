@@ -17,7 +17,7 @@ export interface SurfaceLook {
 }
 
 export const SURFACE_LOOKS: Record<Exclude<SurfaceKind, 'water'>, SurfaceLook> = {
-  asphalt: { colour: 0x5d6063, pattern: 'asphalt', size: 2.2, roughness: 0.95 },
+  asphalt: { colour: 0x6c6964, pattern: 'asphalt', size: 2.2, roughness: 0.95 },
   cycleway: { colour: 0x8f5148, pattern: 'asphalt', size: 2.2, roughness: 0.95 },
   pavers: { colour: 0x94867d, pattern: 'pavers', size: 2, roughness: 0.92 },
   tiles: { colour: 0xa9a69f, pattern: 'tiles', size: 1.8, roughness: 0.92 },
@@ -42,10 +42,10 @@ export const SURFACE_LOOKS: Record<Exclude<SurfaceKind, 'water'>, SurfaceLook> =
   outside: { colour: 0x8b9672, pattern: 'grass', size: 9, roughness: 1 },
 };
 
-const BRICK_OLD = [0x8a5647, 0x7c5044, 0x936355];
-const BRICK_1970 = [0xa87a5c, 0x9c6a50, 0xb08a6a];
-const BRICK_1990 = [0xb78a66, 0xa8705a, 0xc09a78];
-const BRICK_NEW = [0x8f7466, 0xc7bba8, 0x776258];
+const BRICK_OLD = [0x7d5546, 0x6d4c41, 0x865f4f];
+const BRICK_1970 = [0xaa8d72, 0x8a6a58, 0xa08268];
+const BRICK_1990 = [0xbaa184, 0x9c7a63, 0xc4b195];
+const BRICK_NEW = [0x82705f, 0xbcae98, 0x665349];
 const HALL = [0xa9adb0, 0xb9b7b0, 0x8f989e];
 const TILE_ROOFS = [0x8a4a38, 0x7c4536, 0x4d4d50, 0x55504e];
 const FLAT_ROOFS = [0x6a6b6c, 0x77777a, 0x828180];
@@ -59,7 +59,8 @@ export function hash(text: string): number {
 
 export type BuildingStyle = 'house' | 'hall' | 'shed' | 'flats';
 
-export function buildingStyle(b: BuildingInfo, footprint: number): BuildingStyle {
+export function buildingStyle(b: BuildingInfo): BuildingStyle {
+  const { footprint } = b;
   const height = b.top - b.ground;
   if (footprint < 32 && height < 4.6) return 'shed';
   if (footprint > 350 && height > 13) return 'flats';
@@ -75,16 +76,21 @@ function vivid(hex: number): number {
 }
 
 /** Roof colours come from the aerial photo where it shows the roof. */
-export function buildingColours(b: BuildingInfo, footprint: number): { wall: number; roof: number } {
+export function buildingColours(b: BuildingInfo): { wall: number; roof: number } {
   const h = hash(b.id);
   const year = b.year ?? 1980;
-  const style = buildingStyle(b, footprint);
+  const style = buildingStyle(b);
   // Houses from one row were built together: vary by year, not by house.
   const row = hash(String(year)) + (h % 7 === 0 ? 1 : 0);
   const walls = style === 'hall' ? HALL : year < 1960 ? BRICK_OLD : year < 1985 ? BRICK_1970 : year < 2005 ? BRICK_1990 : BRICK_NEW;
   const roofs = b.roof === 'slanted' && style !== 'hall' ? TILE_ROOFS : FLAT_ROOFS;
-  return { wall: walls[row % walls.length], roof: b.roofColour !== undefined ? vivid(b.roofColour) : roofs[(row >>> 3) % roofs.length] };
+  // Now and then an old house is painted white.
+  const painted = style === 'house' && year < 1960 && h % 6 === 0;
+  return { wall: painted ? 0xdcd8cc : walls[row % walls.length], roof: b.roofColour !== undefined ? vivid(b.roofColour) : roofs[(row >>> 3) % roofs.length] };
 }
+
+/** Roof boards: white, cream and dark. */
+export const TRIM_COLOURS = [0xe4e3dd, 0xcfc6b0, 0x3a3d40];
 
 export const CAR_COLOURS = [0x2b2d31, 0x8d9196, 0xd9dadb, 0x1f3352, 0x5c1f1f, 0x55595e, 0xf0f0ee, 0x37474a];
 export const LEAF_COLOURS = [0x56702c, 0x4a662b, 0x637a35, 0x3f5c2c, 0x6d7f3a];

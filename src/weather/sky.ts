@@ -23,6 +23,9 @@ const directionTo = (elevation: number, azimuth: number, out: Vector3) => {
 
 export function createDaylight(scene: Scene, renderer: WebGLRenderer): Daylight {
   const sky = new Sky();
+  // The box it comes with shows its corners when seen exactly edge-on.
+  sky.geometry.dispose();
+  sky.geometry = new SphereGeometry(0.5, 32, 24) as unknown as typeof sky.geometry;
   sky.scale.setScalar(4000);
   sky.renderOrder = -3;
   const u = sky.material.uniforms;

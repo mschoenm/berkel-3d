@@ -1,22 +1,12 @@
 import {
   BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3,
 } from 'three';
-import { type Opening, type Surroundings, openingsOf } from '../invented/facades.ts';
-import { type BuildingStyle, buildingColours, buildingStyle } from '../invented/palette.ts';
+import { TRIM_COLOURS, type BuildingStyle, buildingColours, buildingStyle } from '../invented/palette.ts';
 import { weather, weathered } from '../weather/surface.ts';
+import type { Overlay } from './ground.ts';
+import { SolidBuilder } from './solidBuilder.ts';
 import { type SurfaceTextures, scaled } from './photos.ts';
-import type { BuildingInfo, Mesh as MeshData } from '../shared/format.ts';
-
-/** Area of the roof seen from above, in square metres. */
-export function footprint(mesh: MeshData, [start, count]: [number, number]): number {
-  let sum = 0;
-  const p = mesh.positions;
-  for (let i = start; i < start + count; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => mesh.indices[i + k] * 3);
-    sum += Math.abs((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1])) / 2;
-  }
-  return sum;
-}
+import type { BuildingInfo, Facades, Mesh as MeshData } from '../shared/format.ts';
 
 type Part = 'bricks' | 'panels' | 'roofTiles' | 'flatRoof';
 /** Size in metres of one repeat of the pattern, along and up. */
@@ -49,19 +39,14 @@ class Faces {
   }
 }
 
-export interface Buildings { object: Group; openings: Opening[] }
-
-export function createBuildings(data: MeshData, info: BuildingInfo[], around: Surroundings, textures: SurfaceTextures): Buildings {
+export function createBuildings(data: MeshData, info: BuildingInfo[], facades: Facades, textures: SurfaceTextures, overlay: Overlay): Group {
   const object = new Group();
   const faces = new Map<Part, Faces>();
-  const openings: Opening[] = [];
   const colour = new Color();
   const p = data.positions;
   for (const b of info) {
-    const size = footprint(data, b.roofs);
-    const style: BuildingStyle = buildingStyle(b, size);
-    const look = buildingColours(b, size);
-    openings.push(...openingsOf(b, data, style, around));
+    const style: BuildingStyle = buildingStyle(b);
+    const look = buildingColours(b);
     for (const [[start, count], hex, roof] of [[b.walls, look.wall, false], [b.roofs, look.roof, true]] as const) {
       colour.set(hex);
       for (let i = start; i < start + count; i += 3) {
@@ -88,31 +73,59 @@ export function createBuildings(data: MeshData, info: BuildingInfo[], around: Su
     const { map, relief } = scaled(textures(look.pattern), ...look.size);
     const material = new MeshStandardMaterial({ vertexColors: true, map, normalMap: relief, roughness: look.roughness, envMapIntensity: 0.7 });
     material.normalScale = new Vector2(1, 1).multiplyScalar(part === 'flatRoof' ? 0.4 : 1);
+    if (part === 'roofTiles' || part === 'flatRoof') addRoofDetail(material, overlay);
     const mesh = new Mesh(g, weathered(material));
     mesh.name = part;
     mesh.castShadow = mesh.receiveShadow = true;
     object.add(mesh);
   }
-  object.add(drawOpenings(openings));
-  return { object, openings };
+  if (facades.openings.length) object.add(drawOpenings(facades.openings));
+  TRIM_COLOURS.forEach((hex, i) => {
+    const boards = new SolidBuilder();
+    for (const [ax, ay, az, bx, by, bz, c] of facades.trims) if (c === i) boards.wall([ax, ay, az - 0.17], [bx, by, bz - 0.17], 0.21, 0.1, 0);
+    if (boards.empty) return;
+    const mesh = new Mesh(boards.build(), weathered(new MeshStandardMaterial({ color: hex, roughness: 0.7 })));
+    mesh.castShadow = mesh.receiveShadow = true;
+    object.add(mesh);
+  });
+  return object;
 }
 
-const KIND = { window: 0, door: 1, garage: 2 };
+/** Solar panels, skylights and stains, as seen in the aerial photo. */
+function addRoofDetail(material: MeshStandardMaterial, overlay: Overlay): void {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, overlay);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRoof;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoof = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRoof;\nuniform sampler2D overlayMap;\nuniform vec3 overlayPlace;')
+      .replace('#include <color_fragment>', `
+        vec3 seen = texture2D(overlayMap, (vRoof - overlayPlace.xy) * overlayPlace.z).rgb * 2.0;
+        float smooth_ = smoothstep(0.62, 0.45, seen.g);
+        // Tiles do not show through panels and windows.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6), smooth_ * 0.8);
+        #include <color_fragment>
+        diffuseColor.rgb *= seen;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, smooth_);');
+  };
+  material.customProgramCacheKey = () => 'roof';
+}
 
 /** All windows and doors in one draw call; the shader draws frames and glass. */
-function drawOpenings(list: Opening[]): InstancedMesh {
+function drawOpenings(list: Facades['openings']): InstancedMesh {
   const geometry = new PlaneGeometry(1, 1);
   const shape = new Float32Array(list.length * 4);
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: 1 });
   const mesh = new InstancedMesh(geometry, material, list.length);
   const m = new Matrix4();
-  list.forEach((o, i) => {
-    const out = new Vector3(o.nx, 0, -o.ny);
+  list.forEach(([x, y, z, nx, ny, width, height, kind, seed], i) => {
+    const out = new Vector3(nx, 0, -ny);
     const along = new Vector3(0, 1, 0).cross(out);
-    m.makeBasis(along.multiplyScalar(o.width), new Vector3(0, o.height, 0), out);
-    m.setPosition(o.x + o.nx * 0.03, o.z, -(o.y + o.ny * 0.03));
+    m.makeBasis(along.multiplyScalar(width), new Vector3(0, height, 0), out);
+    m.setPosition(x + nx * 0.03, z, -(y + ny * 0.03));
     mesh.setMatrixAt(i, m);
-    shape.set([o.width, o.height, KIND[o.kind], (o.seed % 1000) / 1000], i * 4);
+    shape.set([width, height, kind, seed], i * 4);
   });
   geometry.setAttribute('opening', new InstancedBufferAttribute(shape, 4));
   material.onBeforeCompile = (shader) => {
@@ -140,6 +153,9 @@ function drawOpenings(list: Opening[]): InstancedMesh {
           float pane = size.x / panes;
           float upright = abs(mod(vAt.x + pane * 0.5, pane) - pane * 0.5);
           if (panes > 1.5) glass *= smoothstep(0.03 - soft, 0.03 + soft, upright);
+          // A low fixed pane above in wide windows.
+          float across = abs(vAt.y - size.y * 0.74);
+          if (size.x > 1.6 && seed > 0.3) glass *= smoothstep(0.028 - soft, 0.028 + soft, across);
           float inner = smoothstep(0.0, 0.22 * size.x, abs(vAt.x - size.x * 0.5) - size.x * (0.22 + 0.2 * fract(seed * 7.0)));
           vec3 room = mix(vec3(0.035, 0.04, 0.045), vec3(0.42, 0.40, 0.36), inner * step(0.35, fract(seed * 13.0)) * 0.7);
           diffuseColor.rgb = mix(frame, room, glass);
@@ -150,6 +166,8 @@ function drawOpenings(list: Opening[]): InstancedMesh {
           diffuseColor.rgb = mix(frame, mix(paint * lines, vec3(0.04), light), glass);
           glass *= light;
         }
+        // A sill of stone below windows.
+        if (kind < 0.5) diffuseColor.rgb = mix(vec3(0.42, 0.4, 0.37), diffuseColor.rgb, smoothstep(0.05, 0.06, vAt.y));
         // The opening lies back in the wall: a line of shade under the top.
         diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.14, size.y - vAt.y));`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.6, 0.08, glass);')

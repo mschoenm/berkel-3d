@@ -57,6 +57,11 @@ export class TriangleIndex {
   private column = (x: number) => Math.max(0, Math.min(this.nx - 1, Math.floor((x - this.x0) / this.cell)));
   private row = (z: number) => Math.max(0, Math.min(this.nz - 1, Math.floor((z - this.z0) / this.cell)));
 
+  /** Whether the triangles may reach a place. */
+  near(x: number, z: number, margin: number): boolean {
+    return x >= this.x0 - margin && z >= this.z0 - margin && x <= this.x0 + this.nx * this.cell + margin && z <= this.z0 + this.nz * this.cell + margin;
+  }
+
   /** Heights of all triangles straight above or below a place. */
   heightsAt(x: number, z: number): number[] {
     const out: number[] = [];
@@ -110,6 +115,29 @@ export class TriangleIndex {
       }
       if (!hit) break;
     }
+    return moved;
+  }
+}
+
+/** What the player asks about surfaces, from one index or from several tiles. */
+export interface Surfaces {
+  heightsAt: (x: number, z: number) => number[];
+  pushOut: (ball: { x: number; y: number; z: number }, radius: number, level?: boolean) => boolean;
+}
+
+/** The surfaces of all tiles that are loaded. */
+export class Layers implements Surfaces {
+  readonly parts = new Set<TriangleIndex>();
+
+  heightsAt(x: number, z: number): number[] {
+    const out: number[] = [];
+    for (const p of this.parts) if (p.near(x, z, 0)) out.push(...p.heightsAt(x, z));
+    return out;
+  }
+
+  pushOut(ball: { x: number; y: number; z: number }, radius: number, level = false): boolean {
+    let moved = false;
+    for (const p of this.parts) if (p.near(ball.x, ball.z, radius)) moved = p.pushOut(ball, radius, level) || moved;
     return moved;
   }
 }

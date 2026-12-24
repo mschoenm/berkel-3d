@@ -3,7 +3,7 @@ import { weather } from '../weather/surface.ts';
 
 /** Still canal water: dark, reflecting the sky, with small moving ripples. */
 export function createWater(): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ color: 0x2f3a30, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 });
+  const material = new MeshStandardMaterial({ color: 0x2c2f22, roughness: 0.1, metalness: 0, envMapIntensity: 0.85 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { time: weather.uTime, wind: weather.uWind, rain: weather.uRain, ice: weather.uIce });
     shader.vertexShader = shader.vertexShader
