@@ -6,7 +6,7 @@
 import type { BuildingInfo } from '../shared/format.ts';
 import type { SurfaceKind } from '../shared/surfaces.ts';
 
-export type Pattern = 'grain' | 'pavers' | 'tiles' | 'slabs' | 'grid' | 'grass' | 'leaves' | 'plain';
+export type Pattern = 'grain' | 'pavers' | 'tiles' | 'slabs' | 'grid' | 'grass' | 'leaves' | 'planks' | 'bricks' | 'roofTiles' | 'panels' | 'plain';
 
 export interface SurfaceLook {
   colour: number;
@@ -32,11 +32,13 @@ export const SURFACE_LOOKS: Record<Exclude<SurfaceKind, 'water'>, SurfaceLook> =
   sand: { colour: 0xcdb98c, pattern: 'grain', size: 4, roughness: 1 },
   soil: { colour: 0x7c6a52, pattern: 'grain', size: 4, roughness: 1 },
   // A yard is garden, terrace or drive; the BGT does not say which.
-  yard: { colour: 0x99937c, pattern: 'grain', size: 6, roughness: 1 },
+  // Where the aerial photo is green the viewer mixes in grass.
+  yard: { colour: 0xa09b90, pattern: 'tiles', size: 3.2, roughness: 0.95 },
   ballast: { colour: 0x857c74, pattern: 'grain', size: 1.5, roughness: 1 },
   rail: { colour: 0x8a7f78, pattern: 'plain', size: 1, roughness: 0.5 },
   building: { colour: 0x8b877f, pattern: 'plain', size: 4, roughness: 1 },
   wall: { colour: 0x9b978e, pattern: 'grain', size: 5, roughness: 0.95 },
+  timber: { colour: 0x7b6650, pattern: 'planks', size: 1.6, roughness: 0.95 },
   outside: { colour: 0x8b9672, pattern: 'plain', size: 50, roughness: 1 },
 };
 
@@ -55,12 +57,34 @@ export function hash(text: string): number {
   return h >>> 0;
 }
 
+export type BuildingStyle = 'house' | 'hall' | 'shed' | 'flats';
+
+export function buildingStyle(b: BuildingInfo, footprint: number): BuildingStyle {
+  const height = b.top - b.ground;
+  if (footprint < 32 && height < 4.6) return 'shed';
+  if (footprint > 350 && height > 13) return 'flats';
+  return footprint > 350 ? 'hall' : 'house';
+}
+
+/** The photo looks through haze, which greys and cools its colours. */
+function vivid(hex: number): number {
+  const c = [((hex >> 16) & 255) * 1.03, ((hex >> 8) & 255) * 0.98, (hex & 255) * 0.92];
+  const grey = (c[0] + c[1] + c[2]) / 3;
+  const [r, g, b] = c.map((v) => Math.max(0, Math.min(255, Math.round(grey + (v - grey) * 1.9))));
+  return (r << 16) | (g << 8) | b;
+}
+
+/** Roof colours come from the aerial photo where it shows the roof. */
 export function buildingColours(b: BuildingInfo, footprint: number): { wall: number; roof: number } {
   const h = hash(b.id);
   const year = b.year ?? 1980;
+  const style = buildingStyle(b, footprint);
   // Houses from one row were built together: vary by year, not by house.
   const row = hash(String(year)) + (h % 7 === 0 ? 1 : 0);
-  const walls = footprint > 900 ? HALL : year < 1960 ? BRICK_OLD : year < 1985 ? BRICK_1970 : year < 2005 ? BRICK_1990 : BRICK_NEW;
-  const roofs = b.roof === 'slanted' && footprint <= 900 ? TILE_ROOFS : FLAT_ROOFS;
-  return { wall: walls[row % walls.length], roof: roofs[(row >>> 3) % roofs.length] };
+  const walls = style === 'hall' ? HALL : year < 1960 ? BRICK_OLD : year < 1985 ? BRICK_1970 : year < 2005 ? BRICK_1990 : BRICK_NEW;
+  const roofs = b.roof === 'slanted' && style !== 'hall' ? TILE_ROOFS : FLAT_ROOFS;
+  return { wall: walls[row % walls.length], roof: b.roofColour !== undefined ? vivid(b.roofColour) : roofs[(row >>> 3) % roofs.length] };
 }
+
+export const CAR_COLOURS = [0x2b2d31, 0x8d9196, 0xd9dadb, 0x1f3352, 0x5c1f1f, 0x55595e, 0xf0f0ee, 0x37474a];
+export const LEAF_COLOURS = [0x56702c, 0x4a662b, 0x637a35, 0x3f5c2c, 0x6d7f3a];

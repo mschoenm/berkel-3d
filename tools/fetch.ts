@@ -75,3 +75,12 @@ export const bagUrl = (bbox: Bbox) => `https://api.3dbag.nl/collections/pand/ite
 export const ahnUrl = (coverage: 'dtm_05m' | 'dsm_05m', [x0, y0, x1, y1]: Bbox) =>
   'https://service.pdok.nl/rws/ahn/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage' +
   `&CoverageId=${coverage}&format=image/tiff&subset=x(${x0},${x1})&subset=y(${y0},${y1})`;
+
+export const parcelUrl = (bbox: Bbox) =>
+  `https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/collections/kadastralegrens/items?f=json&limit=1000` +
+  `&bbox=${bbox.join(',')}&bbox-crs=${encodeURIComponent(RD)}&crs=${encodeURIComponent(RD)}`;
+
+/** The aerial photo as one JPEG; the service allows at most 2500 pixels a side. */
+export const photoUrl = (bbox: Bbox, pixels: number) =>
+  'https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=' +
+  `&crs=EPSG:28992&bbox=${bbox.join(',')}&width=${pixels}&height=${pixels}&format=image/jpeg`;

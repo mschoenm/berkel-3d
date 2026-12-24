@@ -15,7 +15,7 @@ const mesh = (name: string) => {
 const buildings = mesh('buildings.bin');
 const info = JSON.parse(readFileSync(file('buildings.json'), 'utf8')) as BuildingInfo[];
 const { area } = JSON.parse(readFileSync(file('metadata.json'), 'utf8'));
-const solids = createSolids(mesh('ground.bin'), buildings, area.radius);
+const solids = createSolids(mesh('ground.bin'), buildings, new Float32Array(), area.radius);
 const still = { right: 0, ahead: 0, up: 0, fast: false };
 
 function walkerAt(east: number, north: number, y = 100): Player {

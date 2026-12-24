@@ -11,7 +11,7 @@ const raster = (half: number, f: (x: number, y: number) => number): Raster => {
   return { x0: -half, y0: -half, cell: 0.5, nx: n, ny: n, data };
 };
 const box = (x0: number, y0: number, x1: number, y1: number): Polygon => [[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]];
-const surface = (collection: BgtSurface['collection'], kind: BgtSurface['kind'], polygon: Polygon, level = 0): BgtSurface => ({ id: `${collection}${polygon}`, collection, kind, polygon, level });
+const surface = (collection: BgtSurface['collection'], kind: BgtSurface['kind'], polygon: Polygon, level = 0): BgtSurface => ({ id: `${collection}${polygon}`, collection, kind, polygon, level, role: '' });
 const area = (rings: ArrayLike<ArrayLike<number>>[]) => rings.reduce((t, r) => t + ringArea(r), 0);
 
 describe('cutting surfaces', () => {
@@ -103,7 +103,7 @@ describe('ground', () => {
   });
 
   it('lays two rails per track', () => {
-    const rails = buildGround([], [{ id: 't', level: 0, line: [[-10, 0], [10, 0]] }], heights, half, 1);
+    const rails = buildGround([], [{ id: 't', level: 0, role: '', line: [[-10, 0], [10, 0]] }], heights, half, 1);
     expect(rails.count('rail')).toBe(5 * 2 * 3 * 2); // 5 pieces, 2 rails, 3 faces, 2 triangles
   });
 });

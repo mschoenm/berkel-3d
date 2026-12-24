@@ -29,9 +29,9 @@ street furniture (`straatmeubilair`) in this area, only expired ones.
 
 - **Trees:** derive them from AHN. Surface minus terrain, with buildings masked
   out, gives the canopy; local maxima give position, height and crown size.
-  Check the result against the aerial photo. This approach is not tested yet.
+  Checked against the aerial photo: this works well.
 - **Lamp posts:** not measured. Place them along roads by rule and document them
-  as generated. OpenStreetMap may have some; Overpass gave errors when tried.
+  as generated. OpenStreetMap may have some; Overpass gave errors on every try.
 
 ## 3DBAG
 
@@ -78,6 +78,14 @@ with `<rd>` = `http://www.opengis.net/def/crs/EPSG/0/28992`
 
 `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0` (WMS 1.3.0), layer
 `Actueel_orthoHR`, `crs=EPSG:28992`. Good for sampling roof and ground colours.
+
+The service only delivers JPEG, at most 2500 pixels a side. CC BY 4.0.
+
+## Cadastral map
+
+`https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/collections/kadastralegrens/items`,
+same parameters as the BGT. Boundary lines between plots. CC BY 4.0. Contains no
+owners. Used to place garden fences and hedges.
 
 ## OpenStreetMap
 

@@ -2,10 +2,11 @@ import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRen
 import './style.css';
 import { Input } from './player/input.ts';
 import { Player } from './player/player.ts';
-import { createSolids } from './player/solids.ts';
+import { createSolids, surroundings } from './player/solids.ts';
 import { createBuildings } from './world/buildings.ts';
 import { createGround } from './world/ground.ts';
 import { loadWorld } from './world/load.ts';
+import { createStreet } from './world/street.ts';
 import { createDaylight } from './world/sky.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,10 +42,13 @@ async function start(): Promise<void> {
   const camera = new PerspectiveCamera(65, 1, 0.15, 6000);
   camera.rotation.order = 'YXZ';
   const daylight = createDaylight(scene, renderer);
-  const ground = createGround(data.ground, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-  scene.add(ground.object, createBuildings(data.buildings, data.info));
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const ground = createGround(data.ground, anisotropy);
+  const buildings = createBuildings(data.buildings, data.info, surroundings(data.ground, data.buildings), anisotropy);
+  const street = createStreet(data.objects);
+  scene.add(ground.object, buildings.object, street.object);
 
-  const player = new Player(createSolids(data.ground, data.buildings, data.metadata.area.radius));
+  const player = new Player(createSolids(data.ground, data.buildings, street.obstacles.build().getAttribute('position').array as Float32Array, data.metadata.area.radius));
   applyView(player);
 
   const mode = $<HTMLButtonElement>('mode');

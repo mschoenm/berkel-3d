@@ -9,7 +9,11 @@ export const BGT_COLLECTIONS = [
   'wegdeel', 'ondersteunendwegdeel', 'begroeidterreindeel', 'onbegroeidterreindeel',
   'waterdeel', 'ondersteunendwaterdeel', 'pand', 'scheiding_vlak',
   'overbruggingsdeel', 'tunneldeel', 'spoor',
+  // Objects standing on the ground, not part of its surface.
+  'scheiding_lijn', 'overigbouwwerk', 'kunstwerkdeel_vlak', 'vegetatieobject_vlak', 'gebouwinstallatie', 'weginrichtingselement_lijn',
 ] as const;
+/** The collections that make up the ground, bridges and tunnels. */
+export const GROUND_COLLECTIONS = BGT_COLLECTIONS.slice(0, 10);
 export type BgtCollection = (typeof BGT_COLLECTIONS)[number];
 
 export interface BgtSurface {
@@ -18,8 +22,14 @@ export interface BgtSurface {
   kind: SurfaceKind;
   /** `relatieve_hoogteligging`: 0 is ground, above is a bridge, below a tunnel. */
   level: number;
-  /** `fysiek_voorkomen` / `functie` / `type` as delivered. */
   polygon: Polygon;
+  /** `functie` of a road or `type` of an object, from the detailed attribute where that is the only one. */
+  role: string;
+}
+
+/** `type` says only "niet-bgt" for objects that exist just in the detailed model. */
+export function roleOf(p: Record<string, unknown>): string {
+  return String((p.type && p.type !== 'niet-bgt' ? p.type : p.plus_type) ?? p.functie ?? '');
 }
 
 /** The BGT serves every version of an object; only open versions still exist. */
@@ -38,6 +48,7 @@ export function surfaceKind(collection: BgtCollection, p: Record<string, unknown
     case 'overbruggingsdeel':
     case 'tunneldeel': return 'concrete';
     case 'spoor': return 'rail';
+    default: break;
   }
   if (p.functie === 'spoorbaan') return 'ballast';
   switch (detail) {
@@ -92,6 +103,7 @@ export function readSurfaces(area: Area, collection: BgtCollection, features: Fe
         id, collection,
         kind: surfaceKind(collection, f.properties),
         level: Number(f.properties.relatieve_hoogteligging ?? 0),
+        role: roleOf(f.properties),
         polygon: rings.map((r) => toRing(area, r)).filter((r) => r.length >= 3),
       });
     }
@@ -99,7 +111,7 @@ export function readSurfaces(area: Area, collection: BgtCollection, features: Fe
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-export interface BgtLine { id: string; level: number; line: Ring }
+export interface BgtLine { id: string; level: number; line: Ring; role: string }
 
 export function readLines(area: Area, features: Feature[]): BgtLine[] {
   return features
@@ -107,6 +119,7 @@ export function readLines(area: Area, features: Feature[]): BgtLine[] {
     .map((f) => ({
       id: String(f.properties.lokaal_id ?? f.id),
       level: Number(f.properties.relatieve_hoogteligging ?? 0),
+      role: roleOf(f.properties),
       line: (f.geometry.coordinates as number[][]).map((c) => rdToLocal(area, c[0], c[1])),
     }))
     .sort((a, b) => (a.id < b.id ? -1 : 1));

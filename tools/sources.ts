@@ -1,7 +1,8 @@
 /** Fetches everything the model needs for an area, through the cache. */
 import { type Area, type Bbox, bboxOf } from '../src/shared/coordinates.ts';
 import { BGT_COLLECTIONS, type BgtCollection } from './bgt.ts';
-import { type Feature, ahnUrl, bagUrl, bgtUrl, cached, download, fetchPages } from './fetch.ts';
+import { type Feature, ahnUrl, bagUrl, bgtUrl, cached, download, fetchPages, parcelUrl, photoUrl } from './fetch.ts';
+import { type Photo, readPhoto } from './photo.ts';
 import { type Raster, readAhn } from './raster.ts';
 
 /** Extra metres of height data, so filters have neighbours at the border. */
@@ -19,6 +20,9 @@ export interface Sources {
   bagVersion: string;
   dtm: Raster;
   dsm: Raster;
+  /** Cadastral boundaries: where gardens meet. */
+  parcels: Feature[];
+  photo: Photo;
 }
 
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
@@ -47,5 +51,8 @@ export async function loadSources(area: Area, cacheDir: string, refresh: boolean
   const heights = bboxOf(area, HEIGHT_MARGIN);
   const dtm = await readAhn(await get('ahn-dtm.tif', () => download(ahnUrl('dtm_05m', heights))), area.centre);
   const dsm = await readAhn(await get('ahn-dsm.tif', () => download(ahnUrl('dsm_05m', heights))), area.centre);
-  return { bgt, bag, bagVersion: /\/(v\d+)\//.exec(bag[0]?.self ?? '')?.[1] ?? 'unknown', dtm, dsm };
+  const parcels = parse(await get('parcels.json', async () => json((await fetchPages<Feature>(parcelUrl(bbox), download)).features)));
+  const pixels = Math.min(2500, area.radius * 8);
+  const photo = readPhoto(await get('photo.jpg', () => download(photoUrl(bbox, pixels))), area.radius);
+  return { parcels, photo, bgt, bag, bagVersion: /\/(v\d+)\//.exec(bag[0]?.self ?? '')?.[1] ?? 'unknown', dtm, dsm };
 }
