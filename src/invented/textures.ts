@@ -91,26 +91,35 @@ export function drawPattern(pattern: Pattern): CanvasTexture {
   return texture;
 }
 
-/** A cluster of leaves on a transparent background. */
+/** A twig full of leaves on a transparent background. */
 export function drawLeaves(): CanvasTexture {
+  const size = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = canvas.height = size;
   const g = canvas.getContext('2d')!;
   const rnd = random(4711);
   // Transparent pixels keep a leaf-like colour, or edges turn dark when scaled.
   g.fillStyle = 'rgba(200,205,190,0.004)';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 230; i++) {
+  g.fillRect(0, 0, size, size);
+  // Lower leaves are drawn first and lie in the shade of the others.
+  const count = 620;
+  for (let i = 0; i < count; i++) {
     const a = rnd() * Math.PI * 2;
-    const d = Math.sqrt(rnd()) * 108;
-    const v = 165 + rnd() * 90;
-    g.fillStyle = `rgb(${v},${v},${v * 0.92})`;
+    const d = Math.sqrt(rnd()) * 226 * (0.82 + 0.18 * Math.sin(a * 5 + 1));
+    const v = 105 + (i / count) * 95 + rnd() * 55;
+    const l = 13 + rnd() * 7;
     g.save();
-    g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    g.translate(size / 2 + Math.cos(a) * d, size / 2 + Math.sin(a) * d);
     g.rotate(rnd() * Math.PI * 2);
-    g.beginPath();
-    g.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
-    g.fill();
+    const half = (shade: number, side: number) => {
+      g.fillStyle = `rgb(${v * shade},${v * shade},${v * shade * 0.88})`;
+      g.beginPath();
+      g.moveTo(-l, 0);
+      g.quadraticCurveTo(-l * 0.2, side * l * 0.95, l, 0);
+      g.fill();
+    };
+    half(1, 1);
+    half(0.84, -1);
     g.restore();
   }
   const texture = new CanvasTexture(canvas);

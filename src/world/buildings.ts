@@ -1,9 +1,10 @@
 import {
-  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type Texture, Vector3,
+  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3,
 } from 'three';
 import { type Opening, type Surroundings, openingsOf } from '../invented/facades.ts';
 import { type BuildingStyle, buildingColours, buildingStyle } from '../invented/palette.ts';
-import { drawPattern } from '../invented/textures.ts';
+import { weather, weathered } from '../weather/surface.ts';
+import { type SurfaceTextures, scaled } from './photos.ts';
 import type { BuildingInfo, Mesh as MeshData } from '../shared/format.ts';
 
 /** Area of the roof seen from above, in square metres. */
@@ -19,11 +20,11 @@ export function footprint(mesh: MeshData, [start, count]: [number, number]): num
 
 type Part = 'bricks' | 'panels' | 'roofTiles' | 'flatRoof';
 /** Size in metres of one repeat of the pattern, along and up. */
-const PARTS: Record<Part, { pattern: 'bricks' | 'panels' | 'roofTiles' | 'grain'; size: [number, number]; roughness: number }> = {
-  bricks: { pattern: 'bricks', size: [0.88, 1.04], roughness: 0.95 },
+const PARTS: Record<Part, { pattern: 'bricks' | 'panels' | 'roofTiles' | 'gravel'; size: [number, number]; roughness: number }> = {
+  bricks: { pattern: 'bricks', size: [1.4, 1.3], roughness: 0.95 },
   panels: { pattern: 'panels', size: [2.4, 2.4], roughness: 0.6 },
-  roofTiles: { pattern: 'roofTiles', size: [2.0, 2.7], roughness: 0.85 },
-  flatRoof: { pattern: 'grain', size: [3, 3], roughness: 0.95 },
+  roofTiles: { pattern: 'roofTiles', size: [3.5, 3.4], roughness: 0.85 },
+  flatRoof: { pattern: 'gravel', size: [2.5, 2.5], roughness: 0.95 },
 };
 
 class Faces {
@@ -50,7 +51,7 @@ class Faces {
 
 export interface Buildings { object: Group; openings: Opening[] }
 
-export function createBuildings(data: MeshData, info: BuildingInfo[], around: Surroundings, anisotropy: number): Buildings {
+export function createBuildings(data: MeshData, info: BuildingInfo[], around: Surroundings, textures: SurfaceTextures): Buildings {
   const object = new Group();
   const faces = new Map<Part, Faces>();
   const openings: Opening[] = [];
@@ -84,10 +85,10 @@ export function createBuildings(data: MeshData, info: BuildingInfo[], around: Su
     g.setAttribute('normal', new BufferAttribute(new Float32Array(f.normals), 3));
     g.setAttribute('uv', new BufferAttribute(new Float32Array(f.uvs), 2));
     g.setAttribute('color', new BufferAttribute(new Float32Array(f.colours), 3));
-    const map: Texture = drawPattern(look.pattern);
-    map.repeat.set(1 / look.size[0], 1 / look.size[1]);
-    map.anisotropy = anisotropy;
-    const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, map, roughness: look.roughness, envMapIntensity: 0.7 }));
+    const { map, relief } = scaled(textures(look.pattern), ...look.size);
+    const material = new MeshStandardMaterial({ vertexColors: true, map, normalMap: relief, roughness: look.roughness, envMapIntensity: 0.7 });
+    material.normalScale = new Vector2(1, 1).multiplyScalar(part === 'flatRoof' ? 0.4 : 1);
+    const mesh = new Mesh(g, weathered(material));
     mesh.name = part;
     mesh.castShadow = mesh.receiveShadow = true;
     object.add(mesh);
@@ -115,6 +116,7 @@ function drawOpenings(list: Opening[]): InstancedMesh {
   });
   geometry.setAttribute('opening', new InstancedBufferAttribute(shape, 4));
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRooms = weather.uRooms;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 opening;\nvarying vec4 vOpening;\nvarying vec2 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpening = opening;\nvAt = uv * opening.xy;');
@@ -122,6 +124,7 @@ function drawOpenings(list: Opening[]): InstancedMesh {
       .replace('#include <common>', `#include <common>
         varying vec4 vOpening;
         varying vec2 vAt;
+        uniform float uRooms;
         float glass;`)
       .replace('#include <map_fragment>', `
         vec2 size = vOpening.xy;
@@ -149,7 +152,12 @@ function drawOpenings(list: Opening[]): InstancedMesh {
         }
         // The opening lies back in the wall: a line of shade under the top.
         diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.14, size.y - vAt.y));`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.6, 0.08, glass);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.6, 0.08, glass);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // Every window has its own moment to light up.
+        float lit = glass * smoothstep(0.0, 0.08, uRooms * 0.75 - fract(vOpening.w * 37.0));
+        vec3 lampLight = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.82, 0.58), fract(vOpening.w * 91.0));
+        totalEmissiveRadiance += lampLight * lit * (0.25 + 1.4 * diffuseColor.r) * (0.25 + 0.6 * fract(vOpening.w * 53.0)) * (0.55 + 0.45 * vAt.y / vOpening.y);`);
   };
   mesh.receiveShadow = true;
   mesh.name = 'openings';

@@ -38,6 +38,31 @@ the same triangles that are drawn. A spot can be opened directly:
 `?view=east,north,height,heading,pitch,walk` (metres from the centre, degrees;
 leave out `walk` to fly).
 
+## Seasons, weather and time
+
+`src/weather/conditions.ts` turns season, weather, hour and wind into plain
+numbers: light, sky colours, snow cover, share of leaves. The viewer moves its
+current numbers towards them, so everything changes smoothly.
+
+- `sun.ts`: the true position of the sun for the centre of the area, on one
+  typical day per season, by Dutch clock time. At night the light is a moon at a
+  fixed place.
+- `surface.ts`: `weathered(material)` adds snow, wetness, puddles, lamp light and
+  plant movement to any material. All materials share one set of values. Lamp
+  light comes from one map seen from above instead of real light sources.
+- `sky.ts`, `precipitation.ts`, `panel.ts`: sky and shadows, rain and snow around
+  the visitor, and the controls.
+
+An address can hold the settings:
+`?season=winter&weather=snow&time=17.5&wind=0.4`.
+
+## Photo textures
+
+`public/textures/` holds CC0 photos from Poly Haven with their relief, prepared
+by `node tools/textures.ts` (behind a proxy: `NODE_USE_ENV_PROXY=1`). They are
+made neutral in colour, so that measured roof colours still show. Patterns
+without a photo are drawn in `src/invented/textures.ts`.
+
 ## What is not measured
 
 - `src/invented/`: windows and doors, wall colours, surface patterns, the shape
@@ -46,6 +71,9 @@ leave out `walk` to fly).
 - Which boundary has a fence and which a hedge is an estimate.
 - `ASSUMED` in `tools/ground.ts`: thickness of bridge decks, free height in the
   underpass, how deep banks continue under water, rail profile.
+- Which surface gets which photo texture, and its scale.
+- What the seasons and the weather do to surfaces and plants, and which rooms
+  have a light on. The light of the sun follows its true position.
 - The plain land outside the square, and the sky.
 
 ## Checking

@@ -6,8 +6,15 @@ import { createSolids, surroundings } from './player/solids.ts';
 import { createBuildings } from './world/buildings.ts';
 import { createGround } from './world/ground.ts';
 import { loadWorld } from './world/load.ts';
+import { loadTextures } from './world/photos.ts';
 import { createStreet } from './world/street.ts';
-import { createDaylight } from './world/sky.ts';
+import { type Settings, approach, conditionsFor, readSettings, seasonOf, SEASONS, WEATHERS } from './weather/conditions.ts';
+import { createPanel } from './weather/panel.ts';
+import { createPrecipitation } from './weather/precipitation.ts';
+import { createDaylight } from './weather/sky.ts';
+import { dutchClock } from './weather/sun.ts';
+import { setLamps, setWeather } from './weather/surface.ts';
+import { rdToWgs84 } from './shared/coordinates.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -33,7 +40,6 @@ function applyView(player: Player): void {
 async function start(): Promise<void> {
   const renderer = new WebGLRenderer({ canvas: $<HTMLCanvasElement>('view'), antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.72;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
@@ -42,13 +48,24 @@ async function start(): Promise<void> {
   const camera = new PerspectiveCamera(65, 1, 0.15, 6000);
   camera.rotation.order = 'YXZ';
   const daylight = createDaylight(scene, renderer);
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const ground = createGround(data.ground, anisotropy);
-  const buildings = createBuildings(data.buildings, data.info, surroundings(data.ground, data.buildings), anisotropy);
-  const street = createStreet(data.objects);
-  scene.add(ground.object, buildings.object, street.object);
+  const { area } = data.metadata;
+  const place = rdToWgs84(...area.centre);
+  const query = new URLSearchParams(location.search);
+  const settings: Settings = readSettings(query, { season: seasonOf(dutchClock(new Date()).month), weather: 'clear', hour: 13, wind: 0.2 });
+  let target = conditionsFor(settings, place);
+  const now = structuredClone(target);
+  setLamps(data.objects.lamps, area.radius);
 
-  const player = new Player(createSolids(data.ground, data.buildings, street.obstacles.build().getAttribute('position').array as Float32Array, data.metadata.area.radius));
+  const textures = await loadTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const street = createStreet(data.objects, textures);
+  const solids = createSolids(data.ground, data.buildings, street.obstacles.build().getAttribute('position').array as Float32Array, area.radius);
+  const covered = (x: number, y: number, z: number) => solids.ceiling.heightsAt(x, z).some((h) => h > y + 0.5);
+  const ground = createGround(data.ground, textures, (east, north, height) => covered(east, height, -north));
+  const buildings = createBuildings(data.buildings, data.info, surroundings(data.ground, data.buildings), textures);
+  const falling = createPrecipitation();
+  scene.add(ground, buildings.object, street.object, falling.object);
+
+  const player = new Player(solids);
   applyView(player);
 
   const mode = $<HTMLButtonElement>('mode');
@@ -61,10 +78,29 @@ async function start(): Promise<void> {
   mode.addEventListener('click', (e) => { toggleMode(); if (e.detail) mode.blur(); });
   const help = $('help');
   const helpToggle = $<HTMLButtonElement>('help-toggle');
-  helpToggle.addEventListener('click', (e) => {
-    help.hidden = !help.hidden;
-    helpToggle.setAttribute('aria-expanded', String(!help.hidden));
-    if (e.detail) helpToggle.blur();
+  const weatherPanel = $('weather');
+  const weatherToggle = $<HTMLButtonElement>('weather-toggle');
+  const changed = () => { target = conditionsFor(settings, place); };
+  createPanel(weatherPanel, settings, place, changed);
+  for (const [button, panel, other, otherButton] of [[helpToggle, help, weatherPanel, weatherToggle], [weatherToggle, weatherPanel, help, helpToggle]] as const) {
+    button.addEventListener('click', (e) => {
+      panel.hidden = !panel.hidden;
+      other.hidden = true;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+      otherButton.setAttribute('aria-expanded', 'false');
+      if (e.detail) button.blur();
+    });
+  }
+  // While the mouse steers the view the panel is out of reach, so keys work too.
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= 4) settings.season = SEASONS[n - 1];
+    else if (n >= 5 && n <= 9) settings.weather = WEATHERS[n - 5];
+    else if (e.key === '[' || e.key === ']') settings.hour = (settings.hour + (e.key === ']' ? 0.5 : 23.5)) % 24;
+    else return;
+    changed();
+    weatherPanel.dispatchEvent(new Event('refresh'));
   });
   for (const s of data.metadata.sources) {
     const li = document.createElement('li');
@@ -88,15 +124,23 @@ async function start(): Promise<void> {
   resize();
 
   let last = performance.now();
-  renderer.setAnimationLoop((now) => {
+  renderer.setAnimationLoop((time) => {
     // After a pause, continue where the visitor was instead of leaping ahead.
-    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-    last = now;
+    const dt = Math.max(0, Math.min(0.1, (time - last) / 1000));
+    last = time;
     player.update(input.intent(), dt);
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
+    const seconds = time / 1000;
+    approach(now, target, 1 - Math.exp(-dt * 2.2));
+    setWeather(now, seconds % 3600);
+    street.setLamps(now.lamps);
+    daylight.apply(now, seconds);
     daylight.follow(camera.position);
-    ground.update(now / 1000);
+    falling.update({
+      dt, seconds: seconds % 3600, rain: now.rain, snow: now.snowfall, wind: now.wind,
+      brightness: 0.25 + 0.75 * Math.min(1, now.ambient), sheltered: covered(player.x, player.y, player.z), pixels: renderer.domElement.height,
+    });
     renderer.render(scene, camera);
     if (!document.body.dataset.ready) {
       document.body.dataset.ready = 'true';

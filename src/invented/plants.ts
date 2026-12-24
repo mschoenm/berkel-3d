@@ -18,11 +18,14 @@ class Triangles {
   normals: number[] = [];
   uvs: number[] = [];
   indices: number[] = [];
+  /** Random number per leaf card, to let leaves fall one by one. */
+  cards: number[] = [];
 
-  vertex(p: Vector3, n: Vector3, u: number, v: number): number {
+  vertex(p: Vector3, n: Vector3, u: number, v: number, card = 0): number {
     this.positions.push(p.x / RADIUS, p.y / HEIGHT, p.z / RADIUS);
     this.normals.push(n.x, n.y, n.z);
     this.uvs.push(u, v);
+    this.cards.push(card);
     return this.positions.length / 3 - 1;
   }
 
@@ -31,6 +34,7 @@ class Triangles {
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
     g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uvs), 2));
+    g.setAttribute('card', new BufferAttribute(new Float32Array(this.cards), 1));
     g.setIndex(this.indices);
     return g;
   }
@@ -60,8 +64,9 @@ function card(t: Triangles, centre: Vector3, size: number, middle: Vector3, rnd:
   const x = new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(face).normalize().multiplyScalar(size / 2);
   const y = new Vector3().crossVectors(face, x);
   const k = t.positions.length / 3;
+  const own = rnd();
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-    t.vertex(centre.clone().addScaledVector(x, u * 2 - 1).addScaledVector(y, v * 2 - 1), normal, u, v);
+    t.vertex(centre.clone().addScaledVector(x, u * 2 - 1).addScaledVector(y, v * 2 - 1), normal, u, v, own);
   }
   t.indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
 }

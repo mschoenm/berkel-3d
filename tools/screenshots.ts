@@ -3,6 +3,9 @@
  *
  *   npm run build && npm run screenshots -- <output folder> [name=view ...]
  *
+ * A view is the value of `?view=`, or a full query such as
+ * `view=0,0,40,0,-20&season=winter&weather=snow&time=17`.
+ *
  * Needs Playwright with a browser on the machine; it is not a dependency.
  */
 import { mkdir } from 'node:fs/promises';
@@ -21,7 +24,7 @@ const VIEWS: Record<string, string> = {
 };
 
 const [out = 'screenshots', ...custom] = process.argv.slice(2);
-const views = custom.length ? Object.fromEntries(custom.map((c) => c.split(/=(.*)/s).slice(0, 2))) : VIEWS;
+const views: Record<string, string> = custom.length ? Object.fromEntries(custom.map((c) => c.split(/=(.*)/s).slice(0, 2))) : VIEWS;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const server = await preview({ root: resolve(import.meta.dirname, '..'), preview: { port: 0 }, logLevel: 'warn' });
 const base = server.resolvedUrls!.local[0];
@@ -33,7 +36,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.on('console', (m: any) => { if (m.type() === 'error') { failed = true; console.error(name, m.text()); } });
     page.on('pageerror', (e: Error) => { failed = true; console.error(name, e.message); });
-    await page.goto(`${base}${view ? `?view=${view}` : ''}`);
+    await page.goto(`${base}${view.includes('=') ? `?${view}` : view ? `?view=${view}` : ''}`);
     await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
     await page.screenshot({ path: join(out, `${name}.png`) });
     console.log(name, await page.evaluate(() => document.body.dataset.place));
