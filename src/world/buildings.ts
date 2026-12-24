@@ -1,38 +1,157 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from 'three';
-import { buildingColours } from '../invented/palette.ts';
+import {
+  BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type Texture, Vector3,
+} from 'three';
+import { type Opening, type Surroundings, openingsOf } from '../invented/facades.ts';
+import { type BuildingStyle, buildingColours, buildingStyle } from '../invented/palette.ts';
+import { drawPattern } from '../invented/textures.ts';
 import type { BuildingInfo, Mesh as MeshData } from '../shared/format.ts';
-import { toScene } from '../shared/coordinates.ts';
 
 /** Area of the roof seen from above, in square metres. */
-function footprint(scene: Float32Array, indices: Uint32Array, [start, count]: [number, number]): number {
+export function footprint(mesh: MeshData, [start, count]: [number, number]): number {
   let sum = 0;
+  const p = mesh.positions;
   for (let i = start; i < start + count; i += 3) {
-    const [a, b, c] = [indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3];
-    sum += Math.abs((scene[b] - scene[a]) * (scene[c + 2] - scene[a + 2]) - (scene[c] - scene[a]) * (scene[b + 2] - scene[a + 2])) / 2;
+    const [a, b, c] = [0, 1, 2].map((k) => mesh.indices[i + k] * 3);
+    sum += Math.abs((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1])) / 2;
   }
   return sum;
 }
 
-export function createBuildings(data: MeshData, info: BuildingInfo[]): Mesh {
-  const shared = toScene(data.positions);
-  // Every triangle gets its own corners: edges stay sharp, colours per face.
-  const positions = new Float32Array(data.indices.length * 3);
-  const colours = new Float32Array(positions.length);
-  data.indices.forEach((v, i) => positions.set(shared.subarray(v * 3, v * 3 + 3), i * 3));
-  const colour = new Color();
-  for (const b of info) {
-    const look = buildingColours(b, footprint(shared, data.indices, b.roofs));
-    for (const [[start, count], hex] of [[b.walls, look.wall], [b.roofs, look.roof]] as const) {
-      colour.set(hex);
-      for (let i = start; i < start + count; i++) colour.toArray(colours, i * 3);
+type Part = 'bricks' | 'panels' | 'roofTiles' | 'flatRoof';
+/** Size in metres of one repeat of the pattern, along and up. */
+const PARTS: Record<Part, { pattern: 'bricks' | 'panels' | 'roofTiles' | 'grain'; size: [number, number]; roughness: number }> = {
+  bricks: { pattern: 'bricks', size: [0.88, 1.04], roughness: 0.95 },
+  panels: { pattern: 'panels', size: [2.4, 2.4], roughness: 0.6 },
+  roofTiles: { pattern: 'roofTiles', size: [2.0, 2.7], roughness: 0.85 },
+  flatRoof: { pattern: 'grain', size: [3, 3], roughness: 0.95 },
+};
+
+class Faces {
+  positions: number[] = [];
+  normals: number[] = [];
+  uvs: number[] = [];
+  colours: number[] = [];
+
+  add(mesh: MeshData, at: number, n: [number, number, number], colour: Color): void {
+    // Texture runs level along the face and straight up it.
+    const flat = Math.hypot(n[0], n[1]);
+    const u: [number, number, number] = flat > 0.02 ? [-n[1] / flat, n[0] / flat, 0] : [1, 0, 0];
+    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    for (let k = 0; k < 3; k++) {
+      const q = mesh.indices[at + k] * 3;
+      const [x, y, z] = [mesh.positions[q], mesh.positions[q + 1], mesh.positions[q + 2]];
+      this.positions.push(x, z, -y);
+      this.normals.push(n[0], n[2], -n[1]);
+      this.uvs.push(x * u[0] + y * u[1], x * v[0] + y * v[1] + z * v[2]);
+      this.colours.push(colour.r, colour.g, colour.b);
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new BufferAttribute(colours, 3));
-  geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.7 }));
-  mesh.name = 'buildings';
-  mesh.castShadow = mesh.receiveShadow = true;
+}
+
+export interface Buildings { object: Group; openings: Opening[] }
+
+export function createBuildings(data: MeshData, info: BuildingInfo[], around: Surroundings, anisotropy: number): Buildings {
+  const object = new Group();
+  const faces = new Map<Part, Faces>();
+  const openings: Opening[] = [];
+  const colour = new Color();
+  const p = data.positions;
+  for (const b of info) {
+    const size = footprint(data, b.roofs);
+    const style: BuildingStyle = buildingStyle(b, size);
+    const look = buildingColours(b, size);
+    openings.push(...openingsOf(b, data, style, around));
+    for (const [[start, count], hex, roof] of [[b.walls, look.wall, false], [b.roofs, look.roof, true]] as const) {
+      colour.set(hex);
+      for (let i = start; i < start + count; i += 3) {
+        const [a, c, d] = [0, 1, 2].map((k) => data.indices[i + k] * 3);
+        const [ux, uy, uz] = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
+        const [vx, vy, vz] = [p[d] - p[a], p[d + 1] - p[a + 1], p[d + 2] - p[a + 2]];
+        const n: [number, number, number] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        const l = Math.hypot(...n);
+        if (l < 1e-7) continue;
+        const part: Part = roof ? (n[2] / l < 0.97 && style !== 'hall' ? 'roofTiles' : 'flatRoof') : style === 'hall' ? 'panels' : 'bricks';
+        let list = faces.get(part);
+        if (!list) faces.set(part, (list = new Faces()));
+        list.add(data, i, [n[0] / l, n[1] / l, n[2] / l], colour);
+      }
+    }
+  }
+  for (const [part, f] of faces) {
+    const look = PARTS[part];
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(f.positions), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(f.normals), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(f.uvs), 2));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(f.colours), 3));
+    const map: Texture = drawPattern(look.pattern);
+    map.repeat.set(1 / look.size[0], 1 / look.size[1]);
+    map.anisotropy = anisotropy;
+    const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, map, roughness: look.roughness, envMapIntensity: 0.7 }));
+    mesh.name = part;
+    mesh.castShadow = mesh.receiveShadow = true;
+    object.add(mesh);
+  }
+  object.add(drawOpenings(openings));
+  return { object, openings };
+}
+
+const KIND = { window: 0, door: 1, garage: 2 };
+
+/** All windows and doors in one draw call; the shader draws frames and glass. */
+function drawOpenings(list: Opening[]): InstancedMesh {
+  const geometry = new PlaneGeometry(1, 1);
+  const shape = new Float32Array(list.length * 4);
+  const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, envMapIntensity: 1 });
+  const mesh = new InstancedMesh(geometry, material, list.length);
+  const m = new Matrix4();
+  list.forEach((o, i) => {
+    const out = new Vector3(o.nx, 0, -o.ny);
+    const along = new Vector3(0, 1, 0).cross(out);
+    m.makeBasis(along.multiplyScalar(o.width), new Vector3(0, o.height, 0), out);
+    m.setPosition(o.x + o.nx * 0.03, o.z, -(o.y + o.ny * 0.03));
+    mesh.setMatrixAt(i, m);
+    shape.set([o.width, o.height, KIND[o.kind], (o.seed % 1000) / 1000], i * 4);
+  });
+  geometry.setAttribute('opening', new InstancedBufferAttribute(shape, 4));
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 opening;\nvarying vec4 vOpening;\nvarying vec2 vAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpening = opening;\nvAt = uv * opening.xy;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec4 vOpening;
+        varying vec2 vAt;
+        float glass;`)
+      .replace('#include <map_fragment>', `
+        vec2 size = vOpening.xy;
+        float edge = min(min(vAt.x, size.x - vAt.x), min(vAt.y, size.y - vAt.y));
+        float soft = max(fwidth(vAt.x), fwidth(vAt.y)) + 1e-4;
+        float kind = vOpening.z;
+        float seed = vOpening.w;
+        glass = smoothstep(0.075 - soft, 0.075 + soft, edge);
+        vec3 frame = seed < 0.6 ? vec3(0.82, 0.82, 0.79) : vec3(0.16, 0.18, 0.19);
+        if (kind < 0.5) {
+          // One upright per metre or so.
+          float panes = max(1.0, floor(size.x / 0.95 + 0.3));
+          float pane = size.x / panes;
+          float upright = abs(mod(vAt.x + pane * 0.5, pane) - pane * 0.5);
+          if (panes > 1.5) glass *= smoothstep(0.03 - soft, 0.03 + soft, upright);
+          float inner = smoothstep(0.0, 0.22 * size.x, abs(vAt.x - size.x * 0.5) - size.x * (0.22 + 0.2 * fract(seed * 7.0)));
+          vec3 room = mix(vec3(0.035, 0.04, 0.045), vec3(0.42, 0.40, 0.36), inner * step(0.35, fract(seed * 13.0)) * 0.7);
+          diffuseColor.rgb = mix(frame, room, glass);
+        } else {
+          vec3 paint = seed < 0.25 ? vec3(0.05, 0.12, 0.10) : seed < 0.5 ? vec3(0.07, 0.10, 0.18) : seed < 0.75 ? vec3(0.5, 0.5, 0.48) : vec3(0.22, 0.06, 0.05);
+          float light = kind < 1.5 ? step(size.y * 0.55, vAt.y) * step(0.22, vAt.x) * step(vAt.x, size.x - 0.22) * step(vAt.y, size.y - 0.25) : 0.0;
+          float lines = kind > 1.5 ? 0.75 + 0.25 * smoothstep(0.02, 0.05, mod(vAt.y, 0.5)) : 1.0;
+          diffuseColor.rgb = mix(frame, mix(paint * lines, vec3(0.04), light), glass);
+          glass *= light;
+        }
+        // The opening lies back in the wall: a line of shade under the top.
+        diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.14, size.y - vAt.y));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.6, 0.08, glass);');
+  };
+  mesh.receiveShadow = true;
+  mesh.name = 'openings';
   return mesh;
 }

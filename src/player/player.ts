@@ -19,6 +19,8 @@ export interface Solids {
   ceiling: TriangleIndex;
   water: TriangleIndex;
   buildings: TriangleIndex;
+  /** Fences, cars, trunks and posts; these stop walkers only. */
+  objects: TriangleIndex;
   /** Half the side of the modelled square. */
   half: number;
 }
@@ -87,7 +89,7 @@ export class Player {
         const floor = this.floorAt(x, z, this.y);
         if (floor === -Infinity || this.inBuilding(x, z, floor) || this.blocked(x, z, floor)) continue;
         const spot = { x, y: floor + 1, z };
-        if (this.solids.buildings.pushOut(spot, BODY, true)) continue;
+        if (this.solids.buildings.pushOut(spot, BODY, true) || this.solids.objects.pushOut(spot, BODY, true)) continue;
         this.x = x; this.z = z; this.y = floor + EYE;
         return;
       }
@@ -143,6 +145,7 @@ export class Player {
     const spot = { x, y: 0, z };
     for (const height of [0.55, 1.1, 1.6]) {
       spot.y = feet + height;
+      this.solids.objects.pushOut(spot, BODY, true);
       this.solids.buildings.pushOut(spot, BODY, true);
     }
     if (Math.abs(spot.x) > limit || Math.abs(spot.z) > limit) return null;

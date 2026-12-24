@@ -4,8 +4,8 @@ A walkable 3D model of a neighbourhood in Berkel en Rodenrijs, the Netherlands, 
 Dutch open geodata. It runs in the browser, with changing seasons and weather.
 
 **Status:** terrain, ground surfaces, water, bridges, the underpass and all buildings with
-their real roof shapes are in, and you can walk and fly through them. Facades, trees,
-seasons and weather come next.
+their real roof shapes are in, with trees, hedges, fences and generated facades. You can
+walk and fly through them. Seasons and weather come next.
 
 See [docs/plan.md](docs/plan.md) for the plan and
 [docs/data-sources.md](docs/data-sources.md) for the data.
@@ -30,5 +30,7 @@ How it works: [docs/architecture.md](docs/architecture.md).
 ## Data credits
 
 - 3DBAG, by tudelft3d and 3DGI (CC BY 4.0)
-- BGT, AHN and aerial photos, via PDOK
+- BGT and AHN, via PDOK (CC0)
+- Aerial photo, Beeldmateriaal via PDOK (CC BY 4.0)
+- Cadastral map, Kadaster via PDOK (CC BY 4.0)
 - OpenStreetMap contributors (ODbL), where used

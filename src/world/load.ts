@@ -1,10 +1,11 @@
-import { type BuildingInfo, type Mesh, type Metadata, decodeMesh } from '../shared/format.ts';
+import { type BuildingInfo, type Mesh, type Metadata, type Objects, decodeMesh } from '../shared/format.ts';
 
 export interface WorldData {
   ground: Mesh;
   buildings: Mesh;
   info: BuildingInfo[];
   metadata: Metadata;
+  objects: Objects;
 }
 
 async function get(name: string): Promise<Response> {
@@ -23,11 +24,12 @@ async function getMesh(name: string): Promise<Mesh> {
 }
 
 export async function loadWorld(): Promise<WorldData> {
-  const [ground, buildings, info, metadata] = await Promise.all([
+  const [ground, buildings, info, metadata, objects] = await Promise.all([
     getMesh('ground.bin'),
     getMesh('buildings.bin'),
     get('buildings.json').then((r) => r.json() as Promise<BuildingInfo[]>),
     get('metadata.json').then((r) => r.json() as Promise<Metadata>),
+    get('objects.json').then((r) => r.json() as Promise<Objects>),
   ]);
-  return { ground, buildings, info, metadata };
+  return { ground, buildings, info, metadata, objects };
 }

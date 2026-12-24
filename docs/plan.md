@@ -24,7 +24,7 @@
    real roof shapes. Fly and walk controls, collision with buildings, and touch
    controls for phones. There is no railway within 200 m: the nearest track is
    about 750 m away. The pipeline draws tracks once the area reaches them.
-3. **Street detail.** Generated facades, roofs, trees at the spot and height
+3. **Street detail.** (built) Generated facades, roofs, trees at the spot and height
    derived from the height data, hedges, fences, lamp posts, parked cars, bridges and quays.
 4. **Seasons and weather.** Leaf and grass colours, bare trees, snow cover; sun,
    cloud, rain, snow, fog, wind; time of day with the true sun position for the

@@ -1,17 +1,9 @@
 /** INVENTED: draws the repeating surface patterns. See palette.ts. */
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
 import type { Pattern } from './palette.ts';
+import { random } from './random.ts';
 
 const SIZE = 512;
-
-function random(seed: number): () => number {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Light grey patterns; the material colour tints them. */
 export function drawPattern(pattern: Pattern): CanvasTexture {
@@ -55,6 +47,36 @@ export function drawPattern(pattern: Pattern): CanvasTexture {
   else if (pattern === 'grid') {
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) blob(i * 64 + 32, j * 64 + 32, 20, grey(170));
   }
+  if (pattern === 'bricks') bricks(128, 32, 5, 40, true);
+  else if (pattern === 'panels') {
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = grey(i % 2 ? 214 : 234);
+      g.fillRect(i * 32, 0, 32, SIZE);
+    }
+  } else if (pattern === 'planks') {
+    for (let i = 0; i < 12; i++) {
+      const x = (i * SIZE) / 12;
+      g.fillStyle = grey(205 + rnd() * 40);
+      g.fillRect(x, 0, SIZE / 12, SIZE);
+      g.fillStyle = grey(120);
+      g.fillRect(x, 0, 3, SIZE);
+    }
+  } else if (pattern === 'roofTiles') {
+    // Rounded pans: light on the crown, dark where the next row overlaps.
+    for (let j = 0; j < 8; j++) {
+      for (let i = 0; i < 8; i++) {
+        const v = 215 + rnd() * 25;
+        const shade = g.createLinearGradient(i * 64, 0, i * 64 + 64, 0);
+        shade.addColorStop(0, grey(v * 0.72));
+        shade.addColorStop(0.45, grey(v));
+        shade.addColorStop(1, grey(v * 0.8));
+        g.fillStyle = shade;
+        g.fillRect(i * 64, j * 64, 64, 64);
+      }
+      g.fillStyle = 'rgba(40,40,40,0.55)';
+      g.fillRect(0, j * 64, SIZE, 7);
+    }
+  }
   if (pattern === 'grass' || pattern === 'leaves') {
     const n = pattern === 'grass' ? 9000 : 2600;
     const r = pattern === 'grass' ? 2.4 : 7;
@@ -65,6 +87,33 @@ export function drawPattern(pattern: Pattern): CanvasTexture {
 
   const texture = new CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** A cluster of leaves on a transparent background. */
+export function drawLeaves(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d')!;
+  const rnd = random(4711);
+  // Transparent pixels keep a leaf-like colour, or edges turn dark when scaled.
+  g.fillStyle = 'rgba(200,205,190,0.004)';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 230; i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = Math.sqrt(rnd()) * 108;
+    const v = 165 + rnd() * 90;
+    g.fillStyle = `rgb(${v},${v},${v * 0.92})`;
+    g.save();
+    g.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    g.rotate(rnd() * Math.PI * 2);
+    g.beginPath();
+    g.ellipse(0, 0, 11, 5.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }

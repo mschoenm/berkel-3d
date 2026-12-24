@@ -22,9 +22,29 @@
       "name": "AHN, Rijkswaterstaat via PDOK",
       "licence": "CC0 1.0",
       "url": "https://www.ahn.nl"
+    },
+    {
+      "name": "Cadastral map, Kadaster via PDOK",
+      "licence": "CC BY 4.0",
+      "url": "https://www.pdok.nl",
+      "note": "Boundaries used to place garden fences and hedges."
+    },
+    {
+      "name": "Aerial photo, Beeldmateriaal via PDOK",
+      "licence": "CC BY 4.0",
+      "url": "https://www.beeldmateriaal.nl",
+      "note": "Used for roof colours and to tell lawns from paving."
     }
   ],
   "counts": {
+    "trees": 616,
+    "bushes": 1987,
+    "hedges": 106,
+    "fences": 263,
+    "railings": 209,
+    "cars": 109,
+    "lamps": 64,
+    "blocks": 25,
     "buildings": 392,
     "surfaces": 1110,
     "bridges": 11,

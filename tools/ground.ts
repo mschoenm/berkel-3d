@@ -1,7 +1,7 @@
 /** Builds the ground mesh: surfaces, banks and quays, water, bridges, tunnel. */
 import type { SurfaceKind } from '../src/shared/surfaces.ts';
 import type { BgtLine, BgtSurface } from './bgt.ts';
-import { type Point, type Polygon, bounds, clipToBox, closestOnSegment, contains, cutByGrid, distanceToOutline, splitByGrid, triangulate } from './geometry.ts';
+import { type Point, type Polygon, bounds, clipToBox, closestOnSegment, contains, cutByGrid, distanceToOutline, distanceToSegment, splitByGrid, triangulate } from './geometry.ts';
 import { type Heights, PORTAL_GAP, deckFor } from './heights.ts';
 import { MeshBuilder } from './mesh.ts';
 
@@ -26,7 +26,7 @@ const OUTSIDE = 1500;
 const edgesOf = (p: Polygon): [Point, Point][] =>
   p.flatMap((r) => r.map((a, i): [Point, Point] => [a, r[(i + 1) % r.length]]));
 
-export function buildGround(surfaces: BgtSurface[], rails: BgtLine[], h: Heights, half: number, cell: number): MeshBuilder {
+export function buildGround(surfaces: BgtSurface[], rails: BgtLine[], h: Heights, half: number, cell: number, revetments: BgtLine[] = []): MeshBuilder {
   const mesh = new MeshBuilder();
   const inSquare = (x: number, y: number) => Math.abs(x) <= half && Math.abs(y) <= half;
 
@@ -97,7 +97,8 @@ export function buildGround(surfaces: BgtSurface[], rails: BgtLine[], h: Heights
       const left = wet(mid[0] - n[0], mid[1] - n[1]);
       const right = wet(mid[0] + n[0], mid[1] + n[1]);
       if (left && right) continue; // open water on both sides
-      const kind: SurfaceKind = quays.some((q) => distanceToOutline(q.polygon, ...mid) < 0.3) ? 'wall' : 'bank';
+      const timber = () => revetments.some((r) => r.line.some((c, i) => i > 0 && distanceToSegment(...mid, r.line[i - 1], c) < 0.5));
+      const kind: SurfaceKind = quays.some((q) => distanceToOutline(q.polygon, ...mid) < 0.3) ? 'wall' : timber() ? 'timber' : 'bank';
       // The face looks towards the water.
       const [p, q] = right ? [a, b] : [b, a];
       wall(p, q, kind, () => level - ASSUMED.belowWater, h.ground);

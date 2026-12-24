@@ -6,6 +6,7 @@
  * vertex, padded to 4 bytes), uint32 triangle indices. Positions are local
  * coordinates divided by the scale in the header. Both arrays hold differences
  * with the previous vertex or index, which compress to about half the size.
+ * The ground ends with one byte of greenness per vertex.
  */
 import type { SurfaceKind } from './surfaces.ts';
 
@@ -21,9 +22,12 @@ export interface Mesh {
   positions: Float32Array;
   indices: Uint32Array;
   groups: MeshGroup[];
+  /** How green the aerial photo is at each vertex, 0..255. */
+  green?: Uint8Array;
 }
 
 interface MeshHeader {
+  green?: boolean;
   vertices: number;
   indices: number;
   scale: [number, number, number];
@@ -42,8 +46,30 @@ export interface BuildingInfo {
   ground: number;
   top: number;
   /** Index ranges in the building mesh. */
+  /** Colour of the roof in the aerial photo, 0xrrggbb. */
+  roofColour?: number;
   walls: [start: number, count: number];
   roofs: [start: number, count: number];
+}
+
+type Place = [x: number, y: number, z: number];
+
+/** Things that stand on the ground. Heights in metres, angles in radians from east. */
+export interface Objects {
+  /** Measured place, height and crown radius. */
+  trees: [...Place, height: number, radius: number][];
+  bushes: [...Place, height: number, radius: number][];
+  /** Garden boundaries where something stands, as measured. */
+  hedges: [...Place, ...Place, height: number][];
+  fences: [...Place, ...Place, height: number][];
+  /** Railings on bridges, ramps and where the BGT has a fence. */
+  railings: [...Place, ...Place][];
+  /** Parking bays in which the height data shows a car. */
+  cars: [...Place, angle: number][];
+  /** Placed by rule, not measured. */
+  lamps: [...Place, angle: number][];
+  /** Canopies, sheds, transformer huts, jetties, hedges: an outline from bottom to top. */
+  blocks: { kind: 'canopy' | 'hut' | 'jetty' | 'hedge'; outline: [number, number][]; bottom: number; top: number }[];
 }
 
 export interface Metadata {
@@ -66,7 +92,7 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
   const bits = extent / 32000 <= 0.01 ? 16 : 32;
   const xy = bits === 16 ? Math.max(extent / 32000, 0.001) : 0.002;
   const scale: [number, number, number] = [xy, xy, Z_SCALE];
-  const header: MeshHeader = { vertices: n, indices: mesh.indices.length, scale, bits, groups: mesh.groups };
+  const header: MeshHeader = { vertices: n, indices: mesh.indices.length, scale, bits, groups: mesh.groups, green: !!mesh.green };
   let json = new TextEncoder().encode(JSON.stringify(header));
   if (json.length % 4) {
     const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(32);
@@ -74,7 +100,7 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
     json = padded;
   }
   const posBytes = Math.ceil((n * 3 * (bits / 8)) / 4) * 4;
-  const out = new Uint8Array(8 + json.length + posBytes + mesh.indices.length * 4);
+  const out = new Uint8Array(8 + json.length + posBytes + mesh.indices.length * 4 + (mesh.green ? n : 0));
   const view = new DataView(out.buffer);
   view.setUint32(0, MAGIC, true);
   view.setUint32(4, json.length, true);
@@ -87,8 +113,9 @@ export function encodeMesh(mesh: Mesh): Uint8Array {
     pos[i] = q - last[i % 3]; // wraps around, and back when decoding
     last[i % 3] = q;
   }
-  const idx = new Uint32Array(out.buffer, 8 + json.length + posBytes);
+  const idx = new Uint32Array(out.buffer, 8 + json.length + posBytes, mesh.indices.length);
   for (let i = 0; i < idx.length; i++) idx[i] = mesh.indices[i] - (i ? mesh.indices[i - 1] : 0);
+  if (mesh.green) out.set(mesh.green, out.length - n);
   return out;
 }
 
@@ -110,5 +137,6 @@ export function decodeMesh(buffer: ArrayBuffer): Mesh {
   const posBytes = Math.ceil((n * (header.bits / 8)) / 4) * 4;
   const indices = new Uint32Array(buffer.slice(at + posBytes, at + posBytes + header.indices * 4));
   for (let i = 1; i < indices.length; i++) indices[i] += indices[i - 1];
-  return { positions, indices, groups: header.groups };
+  const end = at + posBytes + header.indices * 4;
+  return { positions, indices, groups: header.groups, ...(header.green ? { green: new Uint8Array(buffer.slice(end, end + header.vertices)) } : {}) };
 }
