@@ -7,7 +7,8 @@ html, body { touch-action: none; margin: 0; height: 100%; overflow: hidden; back
 #loading h1 { margin: 0; font-size: 2rem; }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #hud button, .panel { pointer-events: auto; }
-#bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); display: flex; gap: 8px; }
+#bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+#fullscreen { display: grid; place-content: center; width: 46px; padding: 0; margin-left: auto; }
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid rgb(255 255 255 / 25%); border-radius: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation; }
 button:hover { background: rgb(40 60 70 / 90%); }
 button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
@@ -15,18 +16,23 @@ button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
 .panel p { margin: 0 0 6px; }
 .panel b { display: block; }
 #help h2 { font-size: 1rem; margin: 14px 0 4px; }
+#home-screen ol { margin: 0; padding-left: 20px; }
 #help ul { margin: 0 0 8px; padding-left: 18px; }
 #help a { color: #9fd8ff; }
 .note { opacity: .85; }
-.fingers, #lift, #stick, #look-hint { display: none; }
+.fingers, #lift, .stick { display: none; }
 .touch .fingers { display: block; }
 .touch .keys { display: none; }
-.touch.flying #lift { display: grid; gap: 10px; position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); }
+.touch.flying #lift { display: grid; gap: 10px; position: absolute; right: calc(max(20px, env(safe-area-inset-right)) + 32px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 156px); }
+/* Turned phones have no room above the stick. */
+@media (max-height: 480px) { .touch.flying #lift { right: calc(max(20px, env(safe-area-inset-right)) + 144px); bottom: max(28px, env(safe-area-inset-bottom)); } }
 #lift button { width: 56px; height: 56px; padding: 0; touch-action: none; }
 /* Rests in the corner, and moves under the thumb while in use. */
-.touch #stick { display: block; }
-#stick { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 60px); top: calc(100% - max(28px, env(safe-area-inset-bottom)) - 60px); opacity: .75; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgb(24 38 45 / 35%); border: 2px solid rgb(255 255 255 / 45%); }
-#stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgb(255 255 255 / 60%); }
+.touch .stick { display: block; }
+#move-stick { left: calc(max(20px, env(safe-area-inset-left)) + 60px); }
+#look-stick { left: calc(100% - max(20px, env(safe-area-inset-right)) - 60px); }
+.stick { position: absolute; top: calc(100% - max(28px, env(safe-area-inset-bottom)) - 60px); opacity: .75; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgb(24 38 45 / 35%); border: 2px solid rgb(255 255 255 / 45%); }
+.stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgb(255 255 255 / 60%); }
 fieldset { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .choice { position: relative; }
@@ -38,8 +44,7 @@ legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .slider span { font-weight: 600; }
 .slider output { font-weight: 400; margin-left: 4px; }
 .slider input { display: block; width: 100%; height: 32px; margin: 0; accent-color: #ffd166; touch-action: none; }
-#stick.held { opacity: 1; }
-#stick span { position: absolute; bottom: calc(100% + 6px); width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
-#stick.used span { display: none; }
-.touch #look-hint { display: block; position: absolute; left: 0; right: 0; top: 45%; width: fit-content; margin: 0 auto; padding: 8px 14px; border-radius: 8px; background: var(--panel); }
-.touch:has(.panel:not([hidden])) :is(#lift, #stick, #look-hint) { display: none; }
+.stick.held { opacity: 1; }
+.stick span { position: absolute; bottom: calc(100% + 6px); width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
+.stick.used span { display: none; }
+.touch:has(.panel:not([hidden])) :is(#lift, .stick) { display: none; }

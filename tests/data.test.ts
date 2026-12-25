@@ -79,7 +79,7 @@ describe('coordinates', () => {
   });
 
   it('checks the config', () => {
-    expect(parseArea(area)).toEqual(area);
+    expect(parseArea(area)).toEqual({ centre: area.centre, radius: area.radius });
     expect(() => parseArea({ centre: [51.99, 4.47], radius: 200 })).toThrow(/RD New/);
     expect(() => parseArea({ centre: [92000, 445000], radius: 0 })).toThrow(/radius/);
   });

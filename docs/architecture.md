@@ -64,9 +64,17 @@ the same triangles that are drawn. A spot can be opened directly:
 `?view=east,north,height,heading,pitch,walk` (metres from the centre, degrees;
 leave out `walk` to fly).
 
-On touch screens a stick rests in the lower left and moves under the thumb; a
-finger anywhere else turns the view. Upright screens get a taller field of view
+Without `?view=` a visit starts on foot at `start` in `area.config.json` (RD
+coordinates and compass heading).
+
+On touch screens the left stick moves and the right stick turns the view. They
+rest in the lower corners and move under the thumb; a finger above them drags
+the view. Upright screens get a taller field of view
 (`fieldOfView` in `main.ts`), so the picture is not a narrow slit.
+
+iPhones only allow full screen for videos (checked December 2026, WebKit
+bug 206854). There the full screen button explains how to put the page on the
+Home Screen, where `app.webmanifest` opens it without browser bars.
 
 `world/world.ts` loads the tiles around the visitor (450 m, on touch screens
 260 m) and drops them once they are well out of reach. `solids.ts` does the same

@@ -1,4 +1,5 @@
 import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import config from '../area.config.json';
 import './style.css';
 import { Input } from './player/input.ts';
 import { Player } from './player/player.ts';
@@ -7,6 +8,7 @@ import { loadMetadata } from './world/load.ts';
 import { loadTextures } from './world/photos.ts';
 import { createStreetMaker } from './world/street.ts';
 import { World } from './world/world.ts';
+import { setUpFullscreen } from './fullscreen.ts';
 import { Quality } from './quality.ts';
 import { type Settings, approach, conditionsFor, readSettings, seasonOf, SEASONS, WEATHERS } from './weather/conditions.ts';
 import { createPanel } from './weather/panel.ts';
@@ -19,7 +21,7 @@ import { rdToWgs84 } from './shared/coordinates.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** `?view=east,north,height,heading,pitch[,walk]` opens a given spot: metres from the centre, degrees. Returns whether to walk. */
-function applyView(player: Player): boolean {
+function applyView(player: Player, centre: readonly number[]): boolean {
   const text = new URLSearchParams(location.search).get('view');
   const v = text?.split(',') ?? [];
   const n = v.slice(0, 5).map(Number);
@@ -30,11 +32,11 @@ function applyView(player: Player): boolean {
     player.pitch = Math.max(-1.55, Math.min(1.55, (n[4] * Math.PI) / 180));
     return v[5] === 'walk';
   }
-  // Over the roofs, looking north to the centre.
-  player.place(20, 62, 144);
-  player.yaw = 0.12;
-  player.pitch = -0.42;
-  return false;
+  // On foot in a street. Outside the area, landing finds the nearest free spot in it.
+  const { start } = config;
+  player.place(start.at[0] - centre[0], 0, centre[1] - start.at[1]);
+  player.yaw = (-start.heading * Math.PI) / 180;
+  return true;
 }
 
 /** Vertical field of view in degrees. Upright phones get a taller one, or the view would be a narrow slit. */
@@ -74,7 +76,7 @@ async function start(): Promise<void> {
   const covered = (x: number, y: number, z: number) => world.solids.ceiling.heightsAt(x, z).some((h) => h > y + 0.5);
 
   const player = new Player(world.solids);
-  const walk = applyView(player);
+  const walk = applyView(player, area.centre);
   await world.start(player.x, player.z, (done, all) => { $('loading-text').textContent = `Loading the model, ${Math.round((done / all) * 100)} %`; });
   if (walk) player.setFlying(false);
 
@@ -91,27 +93,29 @@ async function start(): Promise<void> {
     showMode();
   };
   mode.addEventListener('click', (e) => { toggleMode(); if (e.detail) mode.blur(); });
-  const help = $('help');
-  const helpToggle = $<HTMLButtonElement>('help-toggle');
   const weatherPanel = $('weather');
-  const weatherToggle = $<HTMLButtonElement>('weather-toggle');
   const changed = () => { target = conditionsFor(settings, place); };
   createPanel(weatherPanel, settings, place, changed);
-  for (const [button, panel, other, otherButton] of [[helpToggle, help, weatherPanel, weatherToggle], [weatherToggle, weatherPanel, help, helpToggle]] as const) {
-    button.addEventListener('click', (e) => {
-      panel.hidden = !panel.hidden;
-      other.hidden = true;
+  const panels: [HTMLElement, HTMLElement][] = [[$('weather-toggle'), weatherPanel], [$('help-toggle'), $('help')], [$('fullscreen'), $('home-screen')]];
+  /** Shows one panel, or none. */
+  const show = (shown: HTMLElement | null) => {
+    for (const [button, panel] of panels) {
+      panel.hidden = panel !== shown;
       button.setAttribute('aria-expanded', String(!panel.hidden));
-      otherButton.setAttribute('aria-expanded', 'false');
+    }
+  };
+  setUpFullscreen($('fullscreen'));
+  for (const [button, panel] of panels) {
+    // Where the browser can go full screen the button does that, and needs no panel.
+    if (panel.id === 'home-screen' && document.fullscreenEnabled) continue;
+    button.setAttribute('aria-controls', panel.id);
+    button.addEventListener('click', (e) => {
+      show(panel.hidden ? panel : null);
       if (e.detail) button.blur();
     });
   }
   // On a phone a panel covers much of the view; touching the view closes it.
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') return;
-    help.hidden = weatherPanel.hidden = true;
-    for (const b of [helpToggle, weatherToggle]) b.setAttribute('aria-expanded', 'false');
-  });
+  renderer.domElement.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') show(null); });
   // While the mouse steers the view the panel is out of reach, so keys work too.
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -132,7 +136,7 @@ async function start(): Promise<void> {
     $('credits').append(li);
   }
   if (touch) document.body.classList.add('touch');
-  const input = new Input(player, { view: renderer.domElement, stick: $('stick'), lookHint: $('look-hint'), up: $('up'), down: $('down') }, toggleMode);
+  const input = new Input(player, { view: renderer.domElement, moveStick: $('move-stick'), lookStick: $('look-stick'), up: $('up'), down: $('down') }, toggleMode);
   showMode();
 
   const quality = new Quality(Math.min(devicePixelRatio, 2), () => resize());
@@ -155,6 +159,7 @@ async function start(): Promise<void> {
     const dt = Math.max(0, Math.min(0.1, (time - last) / 1000));
     quality.frame(time - last);
     last = time;
+    input.turn(dt);
     player.update(input.intent(), dt);
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
