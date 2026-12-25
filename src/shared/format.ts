@@ -54,6 +54,13 @@ export interface BuildingInfo {
   footprint: number;
   /** Colour of the roof in the aerial photo, 0xrrggbb. */
   roofColour?: number;
+  /** Colour of the walls, from photos that show them at an angle, 0xrrggbb. */
+  wallColour?: number;
+  /** Homes with an address in this building. */
+  homes?: number;
+  use?: 'home' | 'business' | 'other';
+  /** The same number for houses that were built together, and their sheds. */
+  set?: number;
   /** Index ranges in the building mesh. */
   walls: [start: number, count: number];
   roofs: [start: number, count: number];
@@ -75,13 +82,13 @@ export interface Objects {
   cars: [...Place, angle: number][];
   /** Placed by rule, not measured. */
   lamps: [...Place, angle: number][];
-  /** Canopies, sheds, transformer huts, jetties, hedges: an outline from bottom to top. */
-  blocks: { kind: 'canopy' | 'hut' | 'jetty' | 'hedge'; outline: [number, number][]; bottom: number; top: number }[];
+  /** Canopies, sheds, transformer huts, jetties, hedges, dormers, chimneys: an outline from bottom to top. */
+  blocks: { kind: 'canopy' | 'hut' | 'jetty' | 'hedge' | 'dormer' | 'chimney'; outline: [number, number][]; bottom: number; top: number }[];
 }
 
 /** Made by `src/invented/facades.ts`. Places in local metres, directions as unit vectors. */
 export interface Facades {
-  /** Centre, outward direction, size, kind (0 window, 1 door, 2 garage) and a number from 0 to 1 for variation. */
+  /** Centre, outward direction, size, kind (0 window, 1 door, 2 garage, plus 4 times the colour of the frame) and a number from 0 to 1 for variation. */
   openings: [...Place, nx: number, ny: number, width: number, height: number, kind: number, seed: number][];
   /** Boards and gutters along the edges of roofs, with their kind of colour. */
   trims: [...Place, ...Place, colour: number][];

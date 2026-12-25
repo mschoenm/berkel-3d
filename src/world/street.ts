@@ -154,6 +154,8 @@ export function createStreetMaker(textures: SurfaceTextures, fullPlants: number)
     hedges: standard({ color: 0x40552c, roughness: 1, ...looks('leaves', 1.1) }, { green: true }),
     railings: standard({ color: 0x6f767a, roughness: 0.55, metalness: 0.6 }),
     huts: standard({ color: 0x7d8674, roughness: 0.9 }),
+    dormers: standard({ color: 0xc9c7bf, roughness: 0.8 }),
+    chimneys: standard({ color: 0x8a6f60, roughness: 0.95 }),
     canopies: standard({ color: 0xb8b6b0, roughness: 0.8 }),
     posts: standard({ color: 0x77807f, roughness: 0.5, metalness: 0.5 }),
     body: standard({ roughness: 0.35, metalness: 0.25, envMapIntensity: 1.6 }),
@@ -179,7 +181,7 @@ export function createStreetMaker(textures: SurfaceTextures, fullPlants: number)
     };
     for (const [x, y, z, h, r] of data.trees) box(x, y, z, 2.2, 0.14 * r + 0.1, 0.14 * r + 0.1, h);
 
-    const add = (b: SolidBuilder, name: 'fences' | 'hedges' | 'railings' | 'huts' | 'canopies') => {
+    const add = (b: SolidBuilder, name: 'fences' | 'hedges' | 'railings' | 'huts' | 'canopies' | 'dormers' | 'chimneys') => {
       if (b.empty) return;
       const mesh = new Mesh(b.build(), paint[name]);
       mesh.name = name;
@@ -187,7 +189,7 @@ export function createStreetMaker(textures: SurfaceTextures, fullPlants: number)
       object.add(mesh);
     };
     const hedgePlants: Objects['trees'] = [];
-    const [fences, hedges, metal, huts, canopies] = Array.from({ length: 5 }, () => new SolidBuilder());
+    const [fences, hedges, metal, huts, canopies, dormers, chimneys] = Array.from({ length: 7 }, () => new SolidBuilder());
     for (const [ax, ay, az, bx, by, bz, h] of data.fences) {
       fences.wall([ax, ay, az], [bx, by, bz], h, 0.06);
       obstacles.wall([ax, ay, az], [bx, by, bz], Math.max(h, 1), 0.06);
@@ -207,6 +209,8 @@ export function createStreetMaker(textures: SurfaceTextures, fullPlants: number)
       metal.wall(a, [a[0] + ((b[0] - a[0]) / l) * 0.06, a[1] + ((b[1] - a[1]) / l) * 0.06, a[2]], 1.03, 0.06);
     }
     for (const b of data.blocks) {
+      if (b.kind === 'dormer') { dormers.prism(b.outline, b.bottom, b.top, true); continue; }
+      if (b.kind === 'chimney') { chimneys.prism(b.outline, b.bottom, b.top, true); continue; }
       if (b.kind === 'hedge') hedges.prism(b.outline, b.bottom, b.top);
       else if (b.kind === 'canopy') {
         canopies.prism(b.outline, b.top - 0.14, b.top, true);
@@ -218,6 +222,8 @@ export function createStreetMaker(textures: SurfaceTextures, fullPlants: number)
     add(hedges, 'hedges');
     add(metal, 'railings');
     add(huts, 'huts');
+    add(dormers, 'dormers');
+    add(chimneys, 'chimneys');
     add(canopies, 'canopies');
     if (hedgePlants.length) plants(hedgePlants, bush, seed + 13, bark, near, new Group());
 

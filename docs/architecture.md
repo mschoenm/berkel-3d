@@ -27,7 +27,23 @@
 7. `photo.ts` takes roof colours and the greenness of gardens from the aerial
    photo. The photo itself is not published.
 
-8. `src/invented/facades.ts` generates windows, doors and roof trim. This happens
+   `addresses.ts` adds facts from the address and road registers: number of
+   homes, use, which side faces the street in the address, and which houses were
+   built together (same street and year, close by). Street names and house
+   numbers are not published.
+   `slant.ts` and `walls.ts` measure wall colours. Aerial photos are corrected
+   for the ground only, so buildings lean and one side shows. Fourteen photos
+   from 2016 to 2026 lean different ways. Per photo and building the lean is
+   found by moving the roof edges of the model until they fall on edges in the
+   photo; then sunlit places on free walls give the colour, after setting white
+   paint to white and taking off haze. Houses built together share the middle
+   value. A wall is only some 3 to 25 pixels high in these photos: good for a colour,
+   too coarse for windows.
+   `roofDetail.ts` finds small dormers and chimneys, where the height data
+   stands out above the roofs of 3DBAG.
+
+8. `src/invented/facades.ts` generates windows, doors and roof trim: one front
+   door per home (two at most) on the street side, and the same layout for houses built together. This happens
    here because it needs the neighbouring houses, also those in the next tile.
 9. `tiles.ts` cuts everything into tiles of 100 m, buildings at the exact border.
 10. `overlay.ts` makes one picture per tile from the 8 cm aerial photo:
@@ -83,8 +99,11 @@ without a photo are drawn in `src/invented/textures.ts`.
 
 ## What is not measured
 
-- `src/invented/`: windows and doors, roof trim, wall colours, surface patterns, the shape
+- `src/invented/`: windows and doors, roof trim, wall colours where
+  no photo shows the wall, how strong measured wall colours are (`clearer`), surface patterns, the shape
   and species of plants, the look of cars.
+- The exact shape of small dormers and chimneys: the height data has cells of
+  50 cm. Place and height are measured.
 - Lamp posts: placed by the `LAMP` rule in `tools/objects.ts`.
 - Which boundary has a fence and which a hedge is an estimate.
 - `ASSUMED` in `tools/ground.ts`: thickness of bridge decks, free height in the

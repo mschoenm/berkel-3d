@@ -81,6 +81,16 @@ export const parcelUrl = (bbox: Bbox) =>
   `&bbox=${bbox.join(',')}&bbox-crs=${encodeURIComponent(RD)}&crs=${encodeURIComponent(RD)}`;
 
 /** The aerial photo as one JPEG; the service allows at most 2500 pixels a side. */
-export const photoUrl = (bbox: Bbox, pixels: number) =>
-  'https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=' +
-  `&crs=EPSG:28992&bbox=${bbox.join(',')}&width=${pixels}&height=${pixels}&format=image/jpeg`;
+export const photoUrl = (bbox: Bbox, pixels: number, layer = 'Actueel_orthoHR') =>
+  'https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&styles=' +
+  `&layers=${layer}&crs=EPSG:28992&bbox=${bbox.join(',')}&width=${pixels}&height=${pixels}&format=image/jpeg`;
+
+/** Streets with the BAG number of their name. */
+export const streetUrl = (bbox: Bbox) =>
+  `https://api.pdok.nl/rws/nationaal-wegenbestand-wegen/ogc/v1/collections/wegvakken/items?f=json&limit=1000` +
+  `&bbox=${bbox.join(',')}&bbox-crs=${encodeURIComponent(RD)}&crs=${encodeURIComponent(RD)}`;
+
+/** Addresses: use, floor area, street and the buildings they lie in. */
+export const addressUrl = (collection: 'verblijfsobject' | 'pand', bbox: Bbox) =>
+  `https://api.pdok.nl/kadaster/bag/ogc/v2/collections/${collection}/items?f=json&limit=1000` +
+  `&bbox=${bbox.join(',')}&bbox-crs=${encodeURIComponent(RD)}&crs=${encodeURIComponent(RD)}`;
