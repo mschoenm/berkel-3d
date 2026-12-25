@@ -37,6 +37,12 @@ function applyView(player: Player): boolean {
   return false;
 }
 
+/** Vertical field of view in degrees. Upright phones get a taller one, or the view would be a narrow slit. */
+function fieldOfView(aspect: number): number {
+  const forWidth = (Math.atan(Math.tan((25 * Math.PI) / 180) / aspect) * 360) / Math.PI;
+  return Math.max(65, Math.min(80, forWidth));
+}
+
 async function start(): Promise<void> {
   const renderer = new WebGLRenderer({ canvas: $<HTMLCanvasElement>('view'), antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -78,7 +84,12 @@ async function start(): Promise<void> {
     mode.title = player.flying ? 'Go down and walk (F)' : 'Take off (F)';
     document.body.classList.toggle('flying', player.flying);
   };
-  const toggleMode = () => { player.setFlying(!player.flying); showMode(); };
+  const toggleMode = () => {
+    player.setFlying(!player.flying);
+    // From the air one looks down; on the street, straight ahead.
+    if (!player.flying) player.pitch = 0;
+    showMode();
+  };
   mode.addEventListener('click', (e) => { toggleMode(); if (e.detail) mode.blur(); });
   const help = $('help');
   const helpToggle = $<HTMLButtonElement>('help-toggle');
@@ -95,6 +106,12 @@ async function start(): Promise<void> {
       if (e.detail) button.blur();
     });
   }
+  // On a phone a panel covers much of the view; touching the view closes it.
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    help.hidden = weatherPanel.hidden = true;
+    for (const b of [helpToggle, weatherToggle]) b.setAttribute('aria-expanded', 'false');
+  });
   // While the mouse steers the view the panel is out of reach, so keys work too.
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -115,17 +132,21 @@ async function start(): Promise<void> {
     $('credits').append(li);
   }
   if (touch) document.body.classList.add('touch');
-  const input = new Input(player, { view: renderer.domElement, stick: $('stick'), up: $('up'), down: $('down') }, toggleMode);
+  const input = new Input(player, { view: renderer.domElement, stick: $('stick'), lookHint: $('look-hint'), up: $('up'), down: $('down') }, toggleMode);
   showMode();
 
   const quality = new Quality(Math.min(devicePixelRatio, 2), () => resize());
   const resize = () => {
     renderer.setPixelRatio(quality.ratio);
-    renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight;
+    const { clientWidth: width, clientHeight: height } = renderer.domElement;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.fov = fieldOfView(camera.aspect);
     camera.updateProjectionMatrix();
   };
-  addEventListener('resize', resize);
+  // Follows the canvas itself: on phones it changes with rotation and the address bar.
+  new ResizeObserver(resize).observe(renderer.domElement);
   resize();
 
   let last = performance.now();

@@ -1,6 +1,6 @@
 :root { font: 15px/1.45 system-ui, sans-serif; color: #f4f7f8; --panel: rgb(24 38 45 / 82%); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c3d3; overscroll-behavior: none; }
+html, body { touch-action: none; margin: 0; height: 100%; overflow: hidden; background: #a9c3d3; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 [hidden] { display: none !important; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #20323a; padding: 2rem; }
@@ -11,19 +11,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9c3d3; ove
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid rgb(255 255 255 / 25%); border-radius: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation; }
 button:hover { background: rgb(40 60 70 / 90%); }
 button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
-.panel { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: max(12px, env(safe-area-inset-left)); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow: auto; padding: 12px 16px; background: var(--panel); border-radius: 8px; }
+.panel { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: max(12px, env(safe-area-inset-left)); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 12px 16px; background: var(--panel); border-radius: 8px; }
 .panel p { margin: 0 0 6px; }
 .panel b { display: block; }
 #help h2 { font-size: 1rem; margin: 14px 0 4px; }
 #help ul { margin: 0 0 8px; padding-left: 18px; }
 #help a { color: #9fd8ff; }
 .note { opacity: .85; }
-.fingers, #lift { display: none; }
+.fingers, #lift, #stick, #look-hint { display: none; }
 .touch .fingers { display: block; }
 .touch .keys { display: none; }
 .touch.flying #lift { display: grid; gap: 10px; position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); }
 #lift button { width: 56px; height: 56px; padding: 0; touch-action: none; }
-#stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgb(24 38 45 / 35%); border: 2px solid rgb(255 255 255 / 45%); }
+/* Rests in the corner, and moves under the thumb while in use. */
+.touch #stick { display: block; }
+#stick { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 60px); top: calc(100% - max(28px, env(safe-area-inset-bottom)) - 60px); opacity: .75; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgb(24 38 45 / 35%); border: 2px solid rgb(255 255 255 / 45%); }
 #stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgb(255 255 255 / 60%); }
 fieldset { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
 legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
@@ -36,4 +38,8 @@ legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .slider span { font-weight: 600; }
 .slider output { font-weight: 400; margin-left: 4px; }
 .slider input { display: block; width: 100%; height: 32px; margin: 0; accent-color: #ffd166; touch-action: none; }
-.touch.flying:has(.panel:not([hidden])) #lift { display: none; }
+#stick.held { opacity: 1; }
+#stick span { position: absolute; bottom: calc(100% + 6px); width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
+#stick.used span { display: none; }
+.touch #look-hint { display: block; position: absolute; left: 0; right: 0; top: 45%; width: fit-content; margin: 0 auto; padding: 8px 14px; border-radius: 8px; background: var(--panel); }
+.touch:has(.panel:not([hidden])) :is(#lift, #stick, #look-hint) { display: none; }

@@ -64,6 +64,10 @@ the same triangles that are drawn. A spot can be opened directly:
 `?view=east,north,height,heading,pitch,walk` (metres from the centre, degrees;
 leave out `walk` to fly).
 
+On touch screens a stick rests in the lower left and moves under the thumb; a
+finger anywhere else turns the view. Upright screens get a taller field of view
+(`fieldOfView` in `main.ts`), so the picture is not a narrow slit.
+
 `world/world.ts` loads the tiles around the visitor (450 m, on touch screens
 260 m) and drops them once they are well out of reach. `solids.ts` does the same
 for what you can bump into.
