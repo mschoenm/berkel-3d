@@ -13,11 +13,12 @@ import { parseArea } from '../src/shared/coordinates.ts';
 import { type Mesh, type Metadata, type Objects, type TileInfo, encodeMesh } from '../src/shared/format.ts';
 import { TriangleIndex } from '../src/player/triangles.ts';
 import { surroundings } from '../src/player/solids.ts';
-import { openingsOf, packOpenings, trimsOf } from '../src/invented/facades.ts';
+import { type Opening, dormerWindow, openingsOf, packOpenings, trimsOf } from '../src/invented/facades.ts';
 import { buildingStyle } from '../src/invented/palette.ts';
 import { toScene } from '../src/shared/coordinates.ts';
 import { footprint } from '../src/shared/area.ts';
 import { type TileGrid, tileAt, tileBounds } from '../src/shared/tiles.ts';
+import { nearestOn, readRegisters } from './addresses.ts';
 import { GROUND_COLLECTIONS, readLines, readSurfaces } from './bgt.ts';
 import { buildBuildings } from './buildings.ts';
 import { buildGround } from './ground.ts';
@@ -25,8 +26,10 @@ import { buildHeights } from './heights.ts';
 import { buildObjects } from './objects.ts';
 import { OVERLAY_PIXELS, makeOverlay } from './overlay.ts';
 import { greenness, roofColours } from './photo.ts';
+import { roofDetail } from './roofDetail.ts';
 import { loadSources } from './sources.ts';
 import { splitBuildings, splitGround } from './tiles.ts';
+import { measureWalls, settleColours } from './walls.ts';
 
 /** Size of the terrain grid in metres. */
 const TERRAIN_CELL = 1;
@@ -60,6 +63,7 @@ for (const b of buildings.info) b.footprint = Math.round(footprint(buildings.mes
 const objects = buildObjects(area, sources, surfaces, heights, buildings.mesh, half);
 roofColours(sources.photo, buildings.mesh, buildings.info);
 
+const ownStreets = readRegisters(area, sources, buildings.mesh, buildings.info);
 const groundMesh = ground.build();
 groundMesh.green = greenness(sources.photo, groundMesh.positions);
 
@@ -70,6 +74,11 @@ groundMesh.sheltered = Uint8Array.from({ length: scenePositions.length / 3 }, (_
 
 const grid: TileGrid = { half, size: TILE };
 const around = surroundings(groundMesh, buildings.mesh);
+const views = await measureWalls(sources.slanted(), buildings.mesh, buildings.info, sources.dsm);
+settleColours(views, buildings.info.map((b) => String(b.set))).forEach((c, k) => { if (c !== undefined) buildings.info[k].wallColour = c; });
+const { dormers, chimneys } = roofDetail(sources.dsm, sources.photo, buildings.mesh, buildings.info, around.roofAt);
+objects.blocks.push(...dormers.map((d) => d.block), ...chimneys);
+
 // Floors well inside a building are never seen.
 const hidden = (x: number, y: number) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => around.roofAt(x + dx, y + dy) > -Infinity);
 const groundTiles = splitGround(groundMesh, grid, (kind, x, y) => kind !== 'building' || !hidden(x, y));
@@ -83,9 +92,11 @@ const place = (x: number, y: number) => tiles.get(tileAt(grid, x, y))!;
 for (const kind of ['trees', 'bushes', 'cars', 'lamps'] as const) for (const o of objects[kind]) (place(o[0], o[1]).objects[kind] as unknown[]).push(o);
 for (const kind of ['hedges', 'fences', 'railings'] as const) for (const o of objects[kind]) (place((o[0] + o[3]) / 2, (o[1] + o[4]) / 2).objects[kind] as unknown[]).push(o);
 for (const b of objects.blocks) place(b.outline[0][0], b.outline[0][1]).objects.blocks.push(b);
-for (const b of buildings.info) {
+for (const o of packOpenings(dormers.map((d): Opening => dormerWindow(d.front)))) place(o[0], o[1]).facades.openings.push(o);
+for (const [k, b] of buildings.info.entries()) {
   const style = buildingStyle(b);
-  for (const o of packOpenings(openingsOf(b, buildings.mesh, style, around))) place(o[0], o[1]).facades.openings.push(o);
+  const ownStreet = ownStreets[k].length ? (x: number, y: number) => nearestOn(ownStreets[k], x, y) : undefined;
+  for (const o of packOpenings(openingsOf(b, buildings.mesh, style, { ...around, ownStreet }))) place(o[0], o[1]).facades.openings.push(o);
   for (const t of trimsOf(b, buildings.mesh, style, around)) place((t[0] + t[3]) / 2, (t[1] + t[4]) / 2).facades.trims.push(t);
 }
 
@@ -99,9 +110,12 @@ const metadata: Metadata = {
     { name: 'BGT, Kadaster via PDOK', licence: 'CC0 1.0', url: 'https://www.pdok.nl' },
     { name: 'AHN, Rijkswaterstaat via PDOK', licence: 'CC0 1.0', url: 'https://www.ahn.nl' },
     { name: 'Cadastral map, Kadaster via PDOK', licence: 'CC BY 4.0', url: 'https://www.pdok.nl', note: 'Boundaries used to place garden fences and hedges.' },
-    { name: 'Aerial photo, Beeldmateriaal via PDOK', licence: 'CC BY 4.0', url: 'https://www.beeldmateriaal.nl', note: 'Used for road markings, what lies on roofs, roof colours, and to tell lawns from paving.' },
+    { name: 'Aerial photo, Beeldmateriaal via PDOK', licence: 'CC BY 4.0', url: 'https://www.beeldmateriaal.nl', note: 'Used for road markings, what lies on roofs, roof colours, and to tell lawns from paving. Photos of 2016 to 2026 used for wall colours.' },
+    { name: 'BAG, Kadaster via PDOK', licence: 'Public domain', url: 'https://www.pdok.nl', note: 'Use of buildings and number of homes.' },
+    { name: 'NWB roads, Rijkswaterstaat via PDOK', licence: 'CC0 1.0', url: 'https://www.pdok.nl', note: 'Which side of a building faces its street.' },
   ],
   counts: {
+    dormers: dormers.length, chimneys: chimneys.length, measuredWalls: views.filter((v) => v.length).length,
     ...Object.fromEntries(Object.entries(objects).map(([k, v]) => [k, v.length])),
     buildings: buildings.info.length, surfaces: surfaces.length, bridges: heights.decks.length, tracks: rails.length },
   waterLevels: [...new Set(heights.water.map((w) => Math.round(w.level * 100) / 100))].sort((a, b) => a - b),

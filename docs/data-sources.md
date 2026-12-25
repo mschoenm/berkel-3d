@@ -84,7 +84,22 @@ The photo has 8 cm pixels. The model asks for one picture of 1024 pixels per
 area gives the colours. Tall buildings lean a little, so roofs can be off by some
 decimetres.
 
+Older years are layers of the same service: `2021_orthoHR` to `2026_orthoHR`
+(8 cm) and `2016_ortho25` to `2025_ortho25` (25 cm). Roofs lean up to 0.4 m per
+metre of height, in another direction per flight. `2026_quickortho25` was empty
+here. No open oblique photos were found.
+
 The service only delivers JPEG, at most 2500 pixels a side. CC BY 4.0.
+
+## Addresses and streets
+
+`https://api.pdok.nl/kadaster/bag/ogc/v2/collections/verblijfsobject/items` and
+`.../pand/items`, same parameters as the BGT. An address links to buildings by
+the feature `id` in `pand.href`, not by its BAG number. The point of an address
+lies somewhere in the building, not at the door.
+
+`https://api.pdok.nl/rws/nationaal-wegenbestand-wegen/ogc/v1/collections/wegvakken/items`
+has the lines of streets. `bag_orl` is the street number that addresses use.
 
 ## Cadastral map
 

@@ -62,7 +62,8 @@ export type BuildingStyle = 'house' | 'hall' | 'shed' | 'flats';
 export function buildingStyle(b: BuildingInfo): BuildingStyle {
   const { footprint } = b;
   const height = b.top - b.ground;
-  if (footprint < 32 && height < 4.6) return 'shed';
+  if (footprint < (b.homes || b.use === 'business' ? 0 : 60) && height < 4.6) return 'shed';
+  if (b.homes && b.homes < 4) return 'house';
   if (footprint > 350 && height > 13) return 'flats';
   return footprint > 350 ? 'hall' : 'house';
 }
@@ -75,7 +76,16 @@ function vivid(hex: number): number {
   return (r << 16) | (g << 8) | b;
 }
 
-/** Roof colours come from the aerial photo where it shows the roof. */
+/** At the few pixels of a wall the brick mixes with frames and joints. How much is an estimate, judged by eye. */
+function clearer(hex: number): number {
+  const c = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+  const grey = (c[0] + c[1] + c[2]) / 3;
+  const [r, g, b] = c.map((v) => Math.max(0, Math.min(255, Math.round(grey + (v - grey) * 1.9))));
+  // Garden plants colour the light on a wall; brick itself is not green.
+  return (r << 16) | (Math.min(r, g) << 8) | b;
+}
+
+/** Wall and roof colours come from the aerial photos where they show them. */
 export function buildingColours(b: BuildingInfo): { wall: number; roof: number } {
   const h = hash(b.id);
   const year = b.year ?? 1980;
@@ -86,7 +96,13 @@ export function buildingColours(b: BuildingInfo): { wall: number; roof: number }
   const roofs = b.roof === 'slanted' && style !== 'hall' ? TILE_ROOFS : FLAT_ROOFS;
   // Now and then an old house is painted white.
   const painted = style === 'house' && year < 1960 && h % 6 === 0;
-  return { wall: painted ? 0xdcd8cc : walls[row % walls.length], roof: b.roofColour !== undefined ? vivid(b.roofColour) : roofs[(row >>> 3) % roofs.length] };
+  return { wall: b.wallColour !== undefined ? clearer(b.wallColour) : painted ? 0xdcd8cc : walls[row % walls.length], roof: b.roofColour !== undefined ? vivid(b.roofColour) : roofs[(row >>> 3) % roofs.length] };
+}
+
+/** One colour of frames, gutters and boards for houses built together: an index in TRIM_COLOURS. */
+export function trimOf(b: BuildingInfo): number {
+  if (buildingStyle(b) === 'hall' || (b.year ?? 1980) >= 2010) return 2;
+  return [0, 0, 1, 0, 1][hash(`trim${b.year ?? 1980}`) % 5];
 }
 
 /** Roof boards: white, cream and dark. */

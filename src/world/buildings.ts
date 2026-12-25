@@ -143,10 +143,11 @@ function drawOpenings(list: Facades['openings']): InstancedMesh {
         vec2 size = vOpening.xy;
         float edge = min(min(vAt.x, size.x - vAt.x), min(vAt.y, size.y - vAt.y));
         float soft = max(fwidth(vAt.x), fwidth(vAt.y)) + 1e-4;
-        float kind = vOpening.z;
+        float kind = mod(vOpening.z + 0.5, 4.0) - 0.5;
+        float colour = floor((vOpening.z + 0.5) / 4.0);
         float seed = vOpening.w;
         glass = smoothstep(0.075 - soft, 0.075 + soft, edge);
-        vec3 frame = seed < 0.6 ? vec3(0.82, 0.82, 0.79) : vec3(0.16, 0.18, 0.19);
+        vec3 frame = colour < 0.5 ? vec3(0.82, 0.82, 0.79) : colour < 1.5 ? vec3(0.66, 0.60, 0.46) : vec3(0.05, 0.055, 0.06);
         if (kind < 0.5) {
           // One upright per metre or so.
           float panes = max(1.0, floor(size.x / 0.95 + 0.3));
