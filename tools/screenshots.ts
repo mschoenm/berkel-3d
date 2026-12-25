@@ -14,7 +14,8 @@ import { join, resolve } from 'node:path';
 import { preview } from 'vite';
 
 const VIEWS: Record<string, string> = {
-  overview: '',
+  start: '',
+  overview: '20,-144,62,-7,-24',
   north: '0,170,45,170,-22',
   roundabout: '60,-40,14,30,-18',
   canal: '100,30,0,45,-5,walk',

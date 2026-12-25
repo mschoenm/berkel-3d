@@ -6,7 +6,11 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#20323a">
 <title>Berkel 3D</title>
-<link rel="icon" href="data:,">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
 <canvas id="view" aria-label="3D view of the neighbourhood"></canvas>
@@ -16,6 +20,7 @@
     <button id="mode" type="button"></button>
     <button id="weather-toggle" type="button" aria-expanded="false" aria-controls="weather">Weather</button>
     <button id="help-toggle" type="button" aria-expanded="false" aria-controls="help">Help</button>
+    <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   </div>
   <section id="weather" class="panel" aria-label="Season, weather and time" hidden></section>
   <section id="help" class="panel" aria-label="Help" hidden>
@@ -27,17 +32,25 @@
       <p><b>Season, weather, time</b> 1 to 4, 5 to 9, and [ or ]</p>
     </div>
     <div class="fingers">
-      <p><b>Move</b> push the round stick at the lower left. All the way is faster when walking</p>
-      <p><b>Look</b> drag anywhere else</p>
+      <p><b>Move</b> push the left stick. All the way is faster when walking</p>
+      <p><b>Look</b> push the right stick, or drag the view above the sticks</p>
       <p><b>Walk or fly</b> the first button at the top</p>
-      <p><b>Up and down when flying</b> the arrows on the right</p>
+      <p><b>Up and down when flying</b> the arrows at the right stick</p>
     </div>
     <h2>Data</h2>
     <ul id="credits"></ul>
     <p class="note">Shapes, heights, trees, hedges and roof colours come from measurements. Windows, doors, wall colours, lamp posts, car models and tree species are made up.</p>
   </section>
-  <div id="stick"><i></i><span>Move</span></div>
-  <p id="look-hint">Drag to look around</p>
+  <section id="home-screen" class="panel" aria-label="Full screen" hidden>
+    <p><b>Full screen on this device</b> This browser only allows full screen for videos. From your Home Screen the page opens without the browser bars:</p>
+    <ol>
+      <li>Open this page in Safari and tap Share. It can be behind the ⋯ button.</li>
+      <li>Choose Add to Home Screen, and leave Open as Web App on.</li>
+      <li>Start Berkel 3D from the new icon.</li>
+    </ol>
+  </section>
+  <div id="move-stick" class="stick"><i></i><span>Move</span></div>
+  <div id="look-stick" class="stick"><i></i><span>Look</span></div>
   <div id="lift"><button id="up" type="button" aria-label="Up">▲</button><button id="down" type="button" aria-label="Down">▼</button></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
